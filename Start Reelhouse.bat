@@ -57,11 +57,15 @@ if not exist node_modules\.reelhouse-installed (
   echo ok> node_modules\.reelhouse-installed
 )
 
-if "%PYOK%"=="1" (
-  if not exist voices\en_US-lessac-medium.onnx (
-    echo Downloading the voices...
-    call npm run setup:voice
-  )
+set NEEDVOICE=0
+if not exist voices\en_US-lessac-medium.onnx set NEEDVOICE=1
+if not exist voices\kokoro\kokoro-v1.0.onnx set NEEDVOICE=1
+if not exist voices\kokoro\voices-v1.0.bin set NEEDVOICE=1
+if not exist voices\kokoro\installed.ok set NEEDVOICE=1
+if "%PYOK%"=="0" set NEEDVOICE=0
+if "%NEEDVOICE%"=="1" (
+  echo Downloading the voices. The new narrator voices are about 350 MB, once...
+  call npm run setup:voice
 )
 
 if not defined NO_OLLAMA (

@@ -1,5 +1,6 @@
 // npm run setup:voice
-// Installs Piper (free text-to-speech) into a private Python folder (.venv) and downloads the two voices.
+// Installs the free voice engines into a private Python folder (.venv): Kokoro (the lively narrator voices,
+// about 350 MB once) and Piper (the older voices, kept as a backup).
 //
 // Piper needs onnxruntime, which only ships for certain Python versions (3.11 to 3.14 right now) and,
 // on Windows, Piper itself only ships for 64-bit Intel/AMD Python. Brand-new Python releases (3.15+)
@@ -10,6 +11,8 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 const root = process.cwd();
 const isWin = process.platform === "win32";
@@ -119,9 +122,9 @@ function voiceUrl(name, ext) {
 
 async function download(url, dest) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${res.status} for ${url}`);
+  if (!res.ok || !res.body) throw new Error(`${res.status} for ${url}`);
   const tmp = `${dest}.part`;
-  fs.writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
+  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmp));
   fs.renameSync(tmp, dest);
 }
 
@@ -178,7 +181,8 @@ if (!run(py, ["-m", "pip", "install", "--quiet", "piper-tts"])) {
   ]);
 }
 
-// 4. Download the voices.
+// 4. Download the Piper voices (the backup).
+let piperOk = true;
 fs.mkdirSync(voicesDir, { recursive: true });
 for (const v of VOICES) {
   for (const ext of [".onnx", ".onnx.json"]) {
@@ -188,8 +192,40 @@ for (const v of VOICES) {
     try {
       await download(voiceUrl(v, ext), dest);
     } catch (e) {
-      fail([`Could not download ${v}${ext}: ${e.message}`, "Check your internet connection and run this again."]);
+      console.error(`!! Could not download the backup voice ${v}${ext}: ${e.message}`);
+      piperOk = false;
     }
   }
 }
-console.log("Voices are ready.");
+if (piperOk) console.log("Piper voices are ready.");
+
+// 5. Kokoro, the livelier narrator voices. If this part fails, Reelhouse keeps using Piper.
+const kokoroDir = path.join(voicesDir, "kokoro");
+const KOKORO_FILES = ["kokoro-v1.0.onnx", "voices-v1.0.bin"];
+const KOKORO_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/";
+function kokoroProblem(lines) {
+  for (const l of lines) console.error(`!! ${l}`);
+  console.error(piperOk ? "!! Reelhouse will keep using the older Piper voice until this works. Run this again to retry." : "!! Videos have no voices until this works. Run this again to retry.");
+  process.exit(piperOk ? 0 : 1);
+}
+fs.mkdirSync(kokoroDir, { recursive: true });
+const marker = path.join(kokoroDir, "installed.ok");
+if (!fs.existsSync(marker)) {
+  console.log("Installing Kokoro (the new narrator voices)...");
+  if (!run(py, ["-m", "pip", "install", "--quiet", "kokoro-onnx"])) {
+    kokoroProblem(["Could not install Kokoro. Scroll up to the red ERROR lines for the reason."]);
+  }
+  fs.writeFileSync(marker, "ok");
+}
+for (const f of KOKORO_FILES) {
+  const dest = path.join(kokoroDir, f);
+  if (fs.existsSync(dest)) continue;
+  console.log(`Downloading ${f} (${f.endsWith(".onnx") ? "about 325 MB, this can take a few minutes" : "about 28 MB"})...`);
+  try {
+    await download(KOKORO_URL + f, dest);
+  } catch (e) {
+    kokoroProblem([`Could not download ${f}: ${e.message}`, "Check your internet connection."]);
+  }
+}
+console.log("Voices are ready. Pick the narrator in the Sound Booth.");
+if (!piperOk) console.log("(The backup Piper voice did not download, but the new voices work, so that is fine.)");

@@ -4,7 +4,7 @@
 // The helpers at the top are pure (used by QA and tests); renderClips needs Node.
 import fs from "node:fs";
 import path from "node:path";
-import { speak, voiceReady } from "../audio/piper";
+import { speak, voiceReady } from "../audio/voice";
 import { wavDurationSeconds } from "../audio/wav";
 import { config } from "../config";
 import { FPS, type Highlight, type Look, type Story, type StoryStyle } from "../story";

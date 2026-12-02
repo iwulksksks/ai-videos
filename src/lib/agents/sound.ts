@@ -1,8 +1,8 @@
-// Sound Booth (Echo): records the narrator and the characters with Piper, then makes the music.
+// Sound Booth (Echo): records the narrator and the characters (Kokoro, or Piper as a backup), then makes the music.
 import fs from "node:fs";
 import path from "node:path";
 import { composeMusic, composeSfx } from "../audio/compose";
-import { speak, voiceReady } from "../audio/piper";
+import { speak, voiceReady } from "../audio/voice";
 import { wavDurationSeconds } from "../audio/wav";
 import { config } from "../config";
 import type { MusicMood, Story, StoryStyle } from "../story";
@@ -17,7 +17,7 @@ export async function recordVoices(
 ): Promise<{ audio: BeatAudio[]; voiced: boolean; problem: string | null }> {
   const empty = story.beats.map(() => ({ narrationFile: null, narrationSeconds: null, lineFile: null, lineSeconds: null }));
   if (!config.voiceOn) return { audio: empty, voiced: false, problem: "Voiceover is switched off (REELHOUSE_VOICE=0)." };
-  if (!voiceReady()) return { audio: empty, voiced: false, problem: "Piper voices are not installed yet (run: npm run setup:voice)." };
+  if (!voiceReady()) return { audio: empty, voiced: false, problem: "Voices are not installed yet (run: npm run setup:voice)." };
   const out: BeatAudio[] = [];
   const total = story.beats.reduce((n, b) => n + 1 + (b.speaker != null && b.line ? 1 : 0), 0);
   let done = 0;

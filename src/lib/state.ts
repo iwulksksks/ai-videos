@@ -1,6 +1,6 @@
 // Everything the building needs to draw itself, in one snapshot.
 import fs from "node:fs";
-import { voiceStatus } from "./audio/piper";
+import { voiceStatus } from "./audio/voice";
 import { latestReport } from "./agents/trends";
 import { scoutStatus } from "./agents/scout";
 import { config } from "./config";

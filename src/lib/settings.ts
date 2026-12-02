@@ -11,6 +11,8 @@ export type Settings = {
   look: Look;
   length: VideoLength;
   engine: Engine;
+  /** Narrator voice: a Kokoro voice id, or "piper" for the old voice. */
+  voice: string;
 };
 
 const DEFAULTS: Settings = {
@@ -21,6 +23,7 @@ const DEFAULTS: Settings = {
   look: "2.5d",
   length: "long",
   engine: "auto",
+  voice: "am_adam",
 };
 
 export function getSettings(): Settings {
@@ -45,7 +48,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   const stmt = d.prepare(
     "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
   );
-  const allowed: (keyof Settings)[] = ["autopilot", "brief", "storiesPerDay", "style", "look", "length", "engine"];
+  const allowed: (keyof Settings)[] = ["autopilot", "brief", "storiesPerDay", "style", "look", "length", "engine", "voice"];
   for (const k of allowed) {
     if (patch[k] !== undefined) stmt.run(k, JSON.stringify(patch[k]));
   }
