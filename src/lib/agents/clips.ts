@@ -2,6 +2,8 @@
 // Each clip is a stretch of the long story's beats with a new spoken first line (the hook), so it
 // makes sense on its own, and an end card pointing to the full story.
 // The helpers at the top are pure (used by QA and tests); renderClips needs Node.
+import { narratorFor } from "./sound";
+import { getSettings } from "../settings";
 import fs from "node:fs";
 import path from "node:path";
 import { speak, voiceReady } from "../audio/voice";
@@ -160,7 +162,8 @@ export async function renderClips(opts: {
       let hookAudio: BeatAudio = { narrationFile: null, narrationSeconds: null, lineFile: null, lineSeconds: null };
       if (config.voiceOn && voiceReady() && stretchAudio.some((x) => x.narrationFile)) {
         const file = `clip-${k + 1}-hook.wav`;
-        await speak(h.hook, path.join(opts.jobDir, file), "narrator", { lengthScale: 0.9 });
+        // Same narrator as the full video (matters when the Sound Booth is set to "Mix it up").
+        await speak(h.hook, path.join(opts.jobDir, file), "narrator", { lengthScale: 0.9, voice: narratorFor(opts.story, getSettings().voice) });
         hookAudio = { narrationFile: file, narrationSeconds: wavDurationSeconds(path.join(opts.jobDir, file)), lineFile: null, lineSeconds: null };
       }
       audio = [hookAudio, ...stretchAudio];

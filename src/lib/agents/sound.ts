@@ -5,9 +5,19 @@ import { composeMusic, composeSfx } from "../audio/compose";
 import { speak, voiceReady } from "../audio/voice";
 import { wavDurationSeconds } from "../audio/wav";
 import { config } from "../config";
+import { getSettings } from "../settings";
 import type { MusicMood, Story, StoryStyle } from "../story";
 import type { BeatAudio, StagedPlan } from "./art";
 import { FPS } from "../story";
+
+/** The narrator voices "Mix it up" takes turns with: the ones Louie liked. */
+export const MIX_VOICES = ["am_adam", "am_fenrir", "am_michael", "bm_george"];
+
+/** The narrator for this story: the Sound Booth choice, or one of the mix voices when set to "Mix it up". */
+export function narratorFor(story: Story, chosen: string): string | undefined {
+  if (chosen !== "mix") return undefined;
+  return MIX_VOICES[hashText(story.title) % MIX_VOICES.length];
+}
 
 export async function recordVoices(
   story: Story,
@@ -19,6 +29,7 @@ export async function recordVoices(
   if (!config.voiceOn) return { audio: empty, voiced: false, problem: "Voiceover is switched off (REELHOUSE_VOICE=0)." };
   if (!voiceReady()) return { audio: empty, voiced: false, problem: "Voices are not installed yet (run: npm run setup:voice)." };
   const out: BeatAudio[] = [];
+  const voice = narratorFor(story, getSettings().voice);
   const total = story.beats.reduce((n, b) => n + 1 + (b.speaker != null && b.line ? 1 : 0), 0);
   let done = 0;
   for (let i = 0; i < story.beats.length; i++) {
@@ -28,14 +39,14 @@ export async function recordVoices(
     const twist = style === "twist";
     // Town Gossip: a quick, chatty narrator; townsfolk shout their lines in their own voices.
     const brisk = twist ? { lengthScale: 0.9 } : style === "gossip" ? { lengthScale: 0.86 } : style === "whatif" || style === "pov" || style === "country" ? { lengthScale: 0.88 } : {};
-    await speak(b.narration, path.join(jobDir, narrationFile), "narrator", brisk);
+    await speak(b.narration, path.join(jobDir, narrationFile), "narrator", { ...brisk, voice });
     onLine?.(++done, total);
     let lineFile: string | null = null;
     let lineSeconds: number | null = null;
     if (b.speaker != null && b.line) {
       lineFile = `beat-${String(i + 1).padStart(2, "0")}-line.wav`;
       // In Twist Tale the narrator also reads quoted lines, a touch slower for a different tone.
-      await speak(b.line, path.join(jobDir, lineFile), twist ? "narrator" : { character: b.speaker }, twist ? { lengthScale: 1.05 } : {});
+      await speak(b.line, path.join(jobDir, lineFile), twist ? "narrator" : { character: b.speaker }, twist ? { lengthScale: 1.05, voice } : { voice });
       lineSeconds = wavDurationSeconds(path.join(jobDir, lineFile));
       onLine?.(++done, total);
     }
@@ -44,13 +55,30 @@ export async function recordVoices(
   return { audio: out, voiced: true, problem: null };
 }
 
+/** Moods that suit each style. A video picks one from its own story, so the music changes video to video. */
+const STYLE_MOODS: Partial<Record<StoryStyle, MusicMood[]>> = {
+  whatif: ["adventure", "curious", "mystery", "epic", "playful"],
+  pov: ["mystery", "playful", "curious", "tender"],
+  country: ["curious", "playful", "adventure", "dreamy"],
+  gossip: ["playful", "curious", "mystery"],
+};
+
+function hashText(text: string): number {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
 export function pickMood(story: Story, style: StoryStyle): MusicMood {
   if (style === "hook") return "epic";
   if (style === "twist") return "curious";
-  if (style === "gossip") return "playful";
-  if (style === "whatif") return "adventure";
-  if (style === "pov") return "mystery";
-  if (style === "country") return "curious";
+  const moods = STYLE_MOODS[style];
+  if (moods) {
+    const text = `${story.title} ${story.beats.map((b) => b.narration).join(" ")}`.toLowerCase();
+    // A clear hint in the story wins; otherwise rotate by the story's title and flow.
+    if (/(clue|secret|strange|shadow|whisper|missing|mystery)/.test(text) && moods.includes("mystery") && hashText(story.title) % 2 === 0) return "mystery";
+    return moods[hashText(`${story.title}|${story.flow ?? ""}`) % moods.length];
+  }
   const text = `${story.title} ${story.logline} ${story.beats.map((b) => b.narration).join(" ")}`.toLowerCase();
   const night = story.beats.filter((b) => b.time === "night" || b.setting === "space").length;
   if (/(mystery|secret|strange|shadow|whisper|clue|missing)/.test(text)) return "mystery";

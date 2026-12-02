@@ -13,6 +13,7 @@ export const VOICES: VoiceOption[] = [
   { id: "af_bella", label: "Bella, lively woman" },
   { id: "bf_emma", label: "Emma, British woman" },
   { id: "piper", label: "Old voice (Piper Lessac)" },
+  { id: "mix", label: "Mix it up: Adam, Fenrir, Michael or George, a different one each video" },
 ];
 export const VOICE_IDS = VOICES.map((v) => v.id);
 export const DEFAULT_VOICE = "am_adam";
