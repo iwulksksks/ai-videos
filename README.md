@@ -4,7 +4,7 @@ A web app that looks like a **cutaway cartoon office building**. Each room has a
 
 Click any room to see what its worker is doing. Make videos by hand, or switch on **autopilot** and the studio makes stories by itself every day from a short channel brief.
 
-Everything runs **free on your own computer**: stories by Ollama, voices by Piper, music composed in code. Claude is an optional upgrade for better stories.
+Everything runs **free on your own computer**: stories by Ollama, voices by Kokoro (Piper as a backup), music composed in code. Claude is an optional upgrade for better stories.
 
 **New here? Read [SETUP.md](SETUP.md).** It's written for non-technical people.
 
@@ -20,7 +20,7 @@ A story moves through the building in this order.
 | **Research Desk** | Pip | Turns a theme plus trends into 3 to 5 pitches (title, logline, genre, twist) on the idea board. Skips titles already used. Each pitch has a Produce button. |
 | **Script Room** | Quill | Writes the story as checked JSON: up to 3 characters (name, color, accessory) and beats with setting, time of day, narration, who's on screen with mood and action, and an optional spoken line. |
 | **QA Lab** | Vera | Rule checks always (beat count, lengths, valid characters, no real brands or people), then an AI edit pass. Verdict: approved, fixed or rejected. |
-| **Sound Booth** | Echo | Records the narrator and each character with Piper (a different voice per character), then picks a mood and composes the music. Music gets quieter whenever someone speaks. |
+| **Sound Booth** | Echo | Records the narrator and each character with Kokoro (pick the narrator voice in the Sound Booth; each character gets a different voice), then picks a mood and composes the music. Music gets quieter whenever someone speaks. |
 | **Art Studio** | Dot | Stages each scene: length from the recorded audio, camera move (push, pan, close-up, still), who stands where, and the depth layers. |
 | **Edit Bay** | Splice | Animates everything with Remotion and renders the MP4, with a live progress bar. |
 | **Shipping Dock** | Hatch | Saves `output/<date>_<id>_<title>/` with `video.mp4`, `caption.txt` and `story.json`, offers a download, cuts long videos into 2 or 3 TikTok clips in a `clips` folder, and can optionally post to TikTok ([TIKTOK.md](TIKTOK.md)) and upload YouTube Shorts ([YOUTUBE.md](YOUTUBE.md)). |
@@ -69,7 +69,7 @@ Echo composes an original tune per story in one of six moods (playful, tender, m
 | Web app | Next.js 16 (App Router), React 19, TypeScript |
 | Database | SQLite via better-sqlite3 (`data/reelhouse.db`) |
 | Story writer | Ollama (`qwen2.5:7b`, JSON `format` + one correction retry), Claude structured outputs (optional), demo templates as fallback. All answers checked with Zod. |
-| Voices | Piper TTS in `.venv`, voices in `voices/` |
+| Voices | Kokoro and Piper TTS in `.venv`, voice files in `voices/` (Kokoro in `voices/kokoro/`) |
 | Music | Composed to WAV in TypeScript (`src/lib/audio/compose.ts`) |
 | Video | Remotion 4 (`src/remotion`), fonts Anton and Fredoka bundled from Fontsource |
 | Scheduler | Starts with the server from `src/instrumentation.ts` |
@@ -77,7 +77,7 @@ Echo composes an original tune per story in one of six moods (playful, tender, m
 
 ```bash
 npm install
-npm run setup:voice     # Piper + voices (needs Python 3)
+npm run setup:voice     # Kokoro + Piper voices (needs Python 3)
 npm run setup:ollama    # ollama pull qwen2.5:7b
 npm run dev             # http://localhost:3000
 npm run typecheck

@@ -59,7 +59,7 @@ if [ ! -f node_modules/.reelhouse-installed ]; then
   echo ok > node_modules/.reelhouse-installed
 fi
 
-if [ "$PYOK" = "1" ] && [ ! -f voices/en_US-lessac-medium.onnx ]; then
+if [ "$PYOK" = "1" ] && { [ ! -f voices/en_US-lessac-medium.onnx ] || [ ! -f voices/kokoro/kokoro-v1.0.onnx ] || [ ! -f voices/kokoro/voices-v1.0.bin ] || [ ! -f voices/kokoro/installed.ok ]; }; then
   echo "Downloading the voices..."
   npm run setup:voice
 fi

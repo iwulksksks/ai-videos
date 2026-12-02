@@ -1,6 +1,6 @@
 # Setting up Reelhouse (plain-English guide)
 
-Reelhouse runs on your own computer. Everything is free: the story AI (Ollama), the voices (Piper) and the music are all on your machine. This guide takes about 30 minutes the first time, mostly waiting for downloads.
+Reelhouse runs on your own computer. Everything is free: the story AI (Ollama), the voices (Kokoro, with Piper as a backup) and the music are all on your machine. This guide takes about 30 minutes the first time, mostly waiting for downloads.
 
 ## 1. Install three free programs
 

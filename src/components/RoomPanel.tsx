@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import type { StudioState } from "@/lib/state";
 import { ROOMS, STAGE_LABEL, type RoomId } from "./rooms";
+import { VOICES } from "@/lib/audio/voice-list";
 
 type Act = (room: RoomId, url: string, body?: unknown, method?: string) => Promise<unknown>;
 type Job = StudioState["jobs"][number];
@@ -34,6 +35,56 @@ function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
     <li className={ok ? "ok" : "no"}>
       <span>{ok ? "✓" : "!"}</span> {children}
     </li>
+  );
+}
+
+function VoicePicker({ state, act, pending }: { state: StudioState; act: Act; pending: Partial<Record<RoomId, boolean>> }) {
+  const v = state.setup.voice;
+  const [listening, setListening] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const listen = async (voice: string) => {
+    setListening(voice);
+    setProblem(null);
+    try {
+      const res = await fetch(`/api/voice/preview?voice=${encodeURIComponent(voice)}`);
+      if (!res.ok) throw new Error(await res.text());
+      const url = URL.createObjectURL(await res.blob());
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      await audio.play();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    } finally {
+      setListening(null);
+    }
+  };
+  const usingBackup = v.voice !== "piper" && v.engine === "piper";
+  return (
+    <div className="card">
+      <h3>Narrator voice</h3>
+      <ul className="list">
+        {VOICES.map((o) => (
+          <li key={o.id} className="row">
+            <label className="switch">
+              <input
+                type="radio"
+                name="narrator-voice"
+                checked={v.voice === o.id}
+                disabled={pending.voice}
+                onChange={() => void act("voice", "/api/settings", { voice: o.id })}
+              />
+              <span>{o.label}</span>
+            </label>
+            <button className="small secondary" disabled={listening !== null} onClick={() => void listen(o.id)}>
+              {listening === o.id ? "Loading..." : "Listen"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {usingBackup && <p className="muted">The new voices are not installed yet, so the old Piper voice is used for now.</p>}
+      {problem && <p className="muted">Could not play the sample: {problem}</p>}
+      <p className="muted">The next video uses the voice you pick. The first Listen can take a few seconds.</p>
+    </div>
   );
 }
 
@@ -130,8 +181,8 @@ function Producer({ state, act, pending }: { state: StudioState; act: Act; pendi
             Story model {s.ollama.model} {s.ollama.modelReady ? "is downloaded" : "is not downloaded (run: npm run setup:ollama)"}
           </Check>
           <Check ok={s.claude}>Claude {s.claude ? "is available" : "is not set up (optional)"}</Check>
-          <Check ok={s.voice.enabled && s.voice.piper && s.voice.narrator}>
-            Voices {!s.voice.enabled ? "are switched off" : s.voice.piper && s.voice.narrator ? "are ready" : "are not installed (run: npm run setup:voice)"}
+          <Check ok={s.voice.enabled && s.voice.engine !== null}>
+            Voices {!s.voice.enabled ? "are switched off" : s.voice.engine === "kokoro" ? "are ready" : s.voice.engine === "piper" ? "use the old Piper voice (the new ones are not installed yet)" : "are not installed (run: npm run setup:voice)"}
           </Check>
           <Check ok={s.music}>Music {s.music ? "is on" : "is off"}</Check>
         </ul>
@@ -676,15 +727,21 @@ export function RoomPanel({ room, state, act, pending }: { room: RoomId; state: 
       break;
     case "voice":
       body = (
-        <div className="card">
-          <ul className="checks">
-            <Check ok={state.setup.voice.enabled}>Voiceover {state.setup.voice.enabled ? "on" : "off (REELHOUSE_VOICE=0)"}</Check>
-            <Check ok={state.setup.voice.piper}>Piper {state.setup.voice.piper ? "installed" : "not installed"}</Check>
-            <Check ok={state.setup.voice.narrator}>Narrator voice {state.setup.voice.narrator ? "downloaded" : "missing"}</Check>
-            <Check ok={state.setup.voice.characters}>Character voices {state.setup.voice.characters ? "downloaded" : "missing (narrator voice is used instead)"}</Check>
-            <Check ok={state.setup.music}>Music {state.setup.music ? "on: composed fresh for every story, or your MP3s from music/" : "off"}</Check>
-          </ul>
-        </div>
+        <>
+          <VoicePicker state={state} act={act} pending={pending} />
+          <div className="card">
+            <ul className="checks">
+              <Check ok={state.setup.voice.enabled}>Voiceover {state.setup.voice.enabled ? "on" : "off (REELHOUSE_VOICE=0)"}</Check>
+              <Check ok={state.setup.voice.kokoro}>
+                New voices (Kokoro) {state.setup.voice.kokoro ? "installed" : "not installed yet (close and reopen Start Reelhouse, or run: npm run setup:voice)"}
+              </Check>
+              <Check ok={state.setup.voice.piper && state.setup.voice.narrator}>
+                Backup voice (Piper) {state.setup.voice.piper && state.setup.voice.narrator ? "installed" : "not installed"}
+              </Check>
+              <Check ok={state.setup.music}>Music {state.setup.music ? "on: composed fresh for every story, or your MP3s from music/" : "off"}</Check>
+            </ul>
+          </div>
+        </>
       );
       break;
     case "art":
