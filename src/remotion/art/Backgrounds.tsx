@@ -242,14 +242,21 @@ const TOWN_HOUSES = [
   { wall: "#d6c4f2", roof: "#5a3f8a" },
 ];
 
-export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Layers {
+/**
+ * The set for a beat. `variant` (one number per video) reshuffles the random parts of each set
+ * (building heights, crowd colors, hills, which house is which color), so the same place looks
+ * different from one video to the next.
+ */
+export function sceneLayers(setting: Setting, time: TimeOfDay, id: string, variant = 0): Layers {
+  const v = Math.abs(Math.round(variant)) % 997;
+  const house = (i: number) => TOWN_HOUSES[(i + v) % TOWN_HOUSES.length];
   switch (setting) {
     case "forest":
       return {
         far: (
           <g>
             <Sky time={time} id={id} />
-            <Hills time={time} y={1050} color="#8fcf8a" amp={120} seed={3} />
+            <Hills time={time} y={1050} color="#8fcf8a" amp={120} seed={3 + v} />
             {[-250, -20, 220, 470, 720, 980, 1250].map((x, i) => (
               <Tree key={x} x={x} y={1120} s={0.55 + (i % 3) * 0.08} time={time} dark={-0.25} />
             ))}
@@ -271,7 +278,7 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
         ),
       };
     case "city": {
-      const r = seeded(11);
+      const r = seeded(11 + v);
       const buildings = Array.from({ length: 12 }, (_, i) => ({ x: L + i * 160, h: 380 + r() * 520, c: ["#7b8fb8", "#9aa7c7", "#6d7aa6", "#b0a3c9"][i % 4] }));
       return {
         far: (
@@ -347,7 +354,7 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
         ),
       };
     case "space": {
-      const r = seeded(23);
+      const r = seeded(23 + v);
       return {
         far: (
           <g>
@@ -414,7 +421,7 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
         far: (
           <g>
             <Sky time={time} id={id} />
-            <Hills time={time} y={1100} color="#7fbf7a" amp={140} seed={9} />
+            <Hills time={time} y={1100} color="#7fbf7a" amp={140} seed={9 + v} />
             <g transform="translate(540 1050)">
               <rect x={-260} y={-420} width={520} height={420} fill={tod("#a9a3b8", time)} />
               {[-260, 180].map((x) => (
@@ -560,7 +567,7 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
           <g>
             <Sky time={time} id={id} />
             <rect x={L} y={560} width={W} height={640} fill={tod("#8a7a6a", time)} />
-            <Crowd y={620} rows={6} seed={5} time={time} size={26} />
+            <Crowd y={620} rows={6} seed={5 + v} time={time} size={26} />
             <rect x={L} y={1080} width={W} height={100} fill={tod("#6b5d50", time)} />
             {[-80, 380, 840].map((x, i) => (
               <Banner key={x} x={x} y={1060} color={["#ff5a5a", "#4f9dff", "#ffd23f"][i]} time={time} />
@@ -584,7 +591,7 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
         ),
         near: (
           <g>
-            <Crowd y={2020} rows={2} seed={8} time={time} size={70} />
+            <Crowd y={2020} rows={2} seed={8 + v} time={time} size={70} />
           </g>
         ),
       };
@@ -804,9 +811,9 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
         far: (
           <g>
             <Sky time={time} id={id} />
-            <g {...CUT_EDGE}><Hills time={time} y={900} color="#8fcf8a" amp={90} seed={5} /></g>
+            <g {...CUT_EDGE}><Hills time={time} y={900} color="#8fcf8a" amp={90} seed={5 + v} /></g>
             {[-380, -60, 260, 580, 900, 1220].map((x, i) => (
-              <BlockHouse key={x} x={x} y={1150} w={260} h={300 + (i % 3) * 70} wall={TOWN_HOUSES[i].wall} roof={TOWN_HOUSES[i].roof} time={time} seed={i + 3} />
+              <BlockHouse key={x} x={x} y={1150} w={260} h={300 + (i % 3) * 70} wall={house(i).wall} roof={house(i).roof} time={time} seed={i + 3 + v} />
             ))}
             <Bunting y={560} sag={40} time={time} />
           </g>
@@ -837,11 +844,11 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
         far: (
           <g>
             <Sky time={time} id={id} />
-            <g {...CUT_EDGE}><Hills time={time} y={880} color="#86c47f" amp={70} seed={9} /></g>
-            <BlockHouse x={-340} y={1140} w={300} h={380} wall={TOWN_HOUSES[4].wall} roof={TOWN_HOUSES[4].roof} time={time} seed={21} />
+            <g {...CUT_EDGE}><Hills time={time} y={880} color="#86c47f" amp={70} seed={9 + v} /></g>
+            <BlockHouse x={-340} y={1140} w={300} h={380} wall={house(4).wall} roof={house(4).roof} time={time} seed={21 + v} />
             {/* town hall with a clock tower */}
             <g>
-              <BlockHouse x={250} y={1140} w={580} h={420} wall="#efe6d6" roof="#b33b3b" time={time} seed={22} />
+              <BlockHouse x={250} y={1140} w={580} h={420} wall="#efe6d6" roof="#b33b3b" time={time} seed={22 + v} />
               <rect x={470} y={440} width={140} height={300} fill={tod("#efe6d6", time)} />
               <path d="M 610 440 l 40 -24 l 0 300 l -40 24 Z" fill={tod("#c9bfae", time)} />
               <circle cx={540} cy={540} r={50} fill={tod("#ffffff", time)} stroke={tod("#3b3f4c", time)} strokeWidth={8} />
@@ -849,7 +856,7 @@ export function sceneLayers(setting: Setting, time: TimeOfDay, id: string): Laye
               <line x1={540} y1={540} x2={565} y2={550} stroke="#3b3f4c" strokeWidth={6} />
               <path d="M 460 440 L 540 360 L 620 440 Z" fill={tod("#b33b3b", time)} />
             </g>
-            <BlockHouse x={1060} y={1140} w={300} h={340} wall={TOWN_HOUSES[1].wall} roof={TOWN_HOUSES[1].roof} time={time} seed={23} />
+            <BlockHouse x={1060} y={1140} w={300} h={340} wall={house(1).wall} roof={house(1).roof} time={time} seed={23 + v} />
             <Bunting y={520} sag={50} time={time} from={-300} to={460} />
             <Bunting y={520} sag={50} time={time} from={620} to={1400} />
           </g>

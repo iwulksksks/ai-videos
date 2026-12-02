@@ -201,7 +201,8 @@ export type VideoProps = {
   musicMood: MusicMood;
   counter?: { label: string; unit: string } | null; // What If
   country?: string | null; // Country Story
-  atmosphere?: { weather: string; grade: string } | null; // this video's weather and color grade
+  flow?: string | null; // the story flow it was told in
+  atmosphere?: { weather: string; grade: string; captions?: string; sets?: number } | null; // this video's weather, color grade, caption look and set variant
   introFrames: number; // title card (cozy) or 0
   outroFrames: number; // "The End" / "Part 2?" card
   endText?: string | null; // TikTok clips: the end card says this instead (e.g. "Full story on YouTube")

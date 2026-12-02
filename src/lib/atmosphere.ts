@@ -7,7 +7,10 @@ export const WEATHERS = ["clear", "rain", "snow", "leaves", "petals", "fireflies
 export const GRADES = ["none", "warm", "cool", "pastel", "vivid", "dusk", "sepia"] as const;
 export type Weather = (typeof WEATHERS)[number];
 export type Grade = (typeof GRADES)[number];
-export type Atmosphere = { weather: Weather; grade: Grade };
+export const CAPTION_LOOKS = ["torn", "ticket", "sticky", "pill", "poster"] as const;
+export type CaptionLook = (typeof CAPTION_LOOKS)[number];
+/** weather and grade: the day's mood. captions: how the words look. sets: reshuffles the backgrounds. */
+export type Atmosphere = { weather: Weather; grade: Grade; captions?: CaptionLook; sets?: number };
 
 /** Sets with a roof (or no air): no weather falls there. */
 export const INDOOR: readonly Setting[] = ["bedroom", "cafe", "classroom", "lab", "mine", "prison", "workshop", "space"];
@@ -19,7 +22,7 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-export function pickAtmosphere(story: Pick<Story, "title" | "flow" | "beats" | "mechanism" | "country">): Atmosphere {
+export function pickAtmosphere(story: Pick<Story, "title" | "flow" | "beats" | "mechanism" | "country">, style?: string): Atmosphere {
   const text = `${story.title} ${story.mechanism ?? ""} ${story.beats.map((b) => b.narration).join(" ")}`.toLowerCase();
   const settings = new Set(story.beats.map((b) => b.setting));
   const outdoor = story.beats.filter((b) => !INDOOR.includes(b.setting)).length;
@@ -38,5 +41,13 @@ export function pickAtmosphere(story: Pick<Story, "title" | "flow" | "beats" | "
 
   const grades: Grade[] = hot ? ["warm", "vivid", "sepia", "none"] : cold ? ["cool", "pastel", "none"] : ["none", "warm", "cool", "pastel", "vivid", "dusk", "sepia"];
   const h = hash(`${story.title}|${story.flow ?? ""}`);
-  return { weather: weathers[h % weathers.length], grade: grades[(h >>> 8) % grades.length] };
+  // Each style keeps its home caption look as one of the options, so it still feels like itself.
+  const home: CaptionLook = style === "country" ? "ticket" : "torn";
+  const looks: CaptionLook[] = [home, home, "sticky", "pill", "poster"];
+  return {
+    weather: weathers[h % weathers.length],
+    grade: grades[(h >>> 8) % grades.length],
+    captions: looks[(h >>> 16) % looks.length],
+    sets: 1 + ((h >>> 4) % 400),
+  };
 }

@@ -89,7 +89,8 @@ export function buildProps(opts: {
     characters: opts.story.characters,
     counter: opts.story.counter ?? null,
     country: opts.story.country ?? null,
-    atmosphere: pickAtmosphere(opts.story),
+    atmosphere: pickAtmosphere(opts.story, opts.style),
+    flow: opts.story.flow ?? null,
     beats: opts.plan.beats.map(({ narrationFile, lineFile, ...b }) => ({
       ...b,
       narrationAudio: url(narrationFile),
