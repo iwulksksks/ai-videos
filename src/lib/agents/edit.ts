@@ -7,6 +7,7 @@ import path from "node:path";
 import { config } from "../config";
 import type { Look, MusicMood, Story, StoryStyle, VideoProps } from "../story";
 import type { StagedPlan } from "./art";
+import { pickAtmosphere } from "../atmosphere";
 
 let bundlePromise: Promise<string> | null = null;
 
@@ -88,6 +89,7 @@ export function buildProps(opts: {
     characters: opts.story.characters,
     counter: opts.story.counter ?? null,
     country: opts.story.country ?? null,
+    atmosphere: pickAtmosphere(opts.story),
     beats: opts.plan.beats.map(({ narrationFile, lineFile, ...b }) => ({
       ...b,
       narrationAudio: url(narrationFile),

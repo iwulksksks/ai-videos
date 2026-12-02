@@ -3,6 +3,7 @@ import { editStory, type WriterName } from "../writers";
 import { STYLE_RULES, StorySchema, rulesFor, type Story, type StoryStyle, type VideoLength } from "../story";
 import { fixHighlights } from "./clips";
 import { HERO } from "../town";
+import { flowById } from "../flows";
 
 export type QaResult = {
   verdict: "approved" | "fixed" | "rejected";
@@ -168,18 +169,26 @@ export function ruleCheck(input: Story, style: StoryStyle, length: VideoLength =
     first.line = null;
     first.speaker = null;
     first.value = null;
-    if (!story.counter) issues.push("No counter set; the video will run without one");
-    let top = -Infinity;
-    let steps = 0;
-    story.beats.forEach((b, i) => {
-      if (b.value == null || !Number.isFinite(b.value)) return;
-      if (b.value < top) {
-        b.value = top;
-        issues.push(`Beat ${i + 1}: the counter went backwards, held it`);
-      } else if (b.value > top) steps++;
-      top = b.value;
-    });
-    if (story.counter && steps < 4) issues.push(`The counter only climbs ${steps} times; What If needs a clear escalation`);
+    // The story flow decides the counter: it climbs, counts down, or isn't there at all.
+    const mode = flowById("whatif", story.flow)?.counter ?? "up";
+    if (mode === "none") {
+      story.counter = null;
+      story.beats.forEach((b) => (b.value = null));
+    } else {
+      if (!story.counter) issues.push("No counter set; the video will run without one");
+      const down = mode === "down";
+      let last: number | null = null;
+      let steps = 0;
+      story.beats.forEach((b, i) => {
+        if (b.value == null || !Number.isFinite(b.value)) return;
+        if (last !== null && (down ? b.value > last : b.value < last)) {
+          b.value = last;
+          issues.push(`Beat ${i + 1}: the counter went the wrong way, held it`);
+        } else if (last === null || b.value !== last) steps++;
+        last = b.value;
+      });
+      if (story.counter && steps < 4) issues.push(`The counter only moves ${steps} times; What If needs a clear escalation`);
+    }
     if (!story.beats.slice(1).some((b) => /\byou(r)?\b/i.test(b.narration))) issues.push("Narration isn't in the second person ('you')");
     const last = story.beats[story.beats.length - 1];
     if (/\b(part 2|part two|to be continued|stay tuned|subscribe|follow)\b/i.test(last.narration)) {
@@ -274,6 +283,9 @@ export async function runQa(story: Story, style: StoryStyle, jobId?: number, len
     if (edit.value.verdict === "fixed" && edit.value.story) {
       // Keep the clip stretches if the editor dropped them but kept the same beats.
       const edited = edit.value.story;
+      // The editor doesn't decide the story flow or drop the counter; keep what the writer had.
+      edited.flow = current.flow ?? null;
+      if (style === "whatif" && current.counter && !edited.counter) edited.counter = current.counter;
       if (!edited.highlights?.length && current.highlights?.length && edited.beats.length === current.beats.length) edited.highlights = current.highlights;
       const again = ruleCheck(edited, style, length);
       if (!again.fatal.length) current = again.story;

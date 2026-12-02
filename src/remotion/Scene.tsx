@@ -10,6 +10,8 @@ import { PropArt } from "./art/Props";
 import { PaperCharacterArt } from "./art/PaperCharacter";
 import { Counter, NewsCard, PAPER_LAYER_FILTER, PaperFinish, Pigeon, QuestionCard, TornCaption } from "./Paper";
 import { FactPostcard, HomePostcard, LuggageTag, PassportCard, SnapshotFrame, TicketCaption } from "./Trip";
+import { GradeWash, Weather } from "./art/Atmosphere";
+import type { Atmosphere } from "../lib/atmosphere";
 import { HookCaption, NarratorBox, SingleWordCaption, SpeechBubble } from "./Text";
 
 const FEET_Y = 1560;
@@ -127,7 +129,9 @@ export const Scene: React.FC<{
   counter?: { label: string; unit: string } | null;
   country?: string | null;
   freshPlace?: boolean; // Country Story: the luggage tag changes on this beat
-}> = ({ beat, index, characters, look, style, counter, country, freshPlace }) => {
+  atmosphere?: { weather: string; grade: string } | null;
+}> = ({ beat, index, characters, look, style, counter, country, freshPlace, atmosphere }) => {
+  const atmo = (atmosphere ?? null) as Atmosphere | null;
   const frame = useCurrentFrame();
   const cam = camera(beat, frame, style);
   const layers = sceneLayers(beat.setting, beat.time, `b${index}`);
@@ -248,6 +252,8 @@ export const Scene: React.FC<{
       <Layer depth={1.7} cam={cam} look={look} paper={paper}>
         {layers.near}
       </Layer>
+      {atmo && <Weather atmosphere={atmo} setting={beat.setting} frame={frame} seed={beat.seed} />}
+      {atmo && <GradeWash grade={atmo.grade} />}
       {paper ? <PaperFinish /> : deep && <Lighting beat={beat} frame={frame} />}
       {speaking && speakerCast && (
         <SpeechBubble

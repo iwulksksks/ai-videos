@@ -65,6 +65,7 @@ export const StoryVideo: React.FC<VideoProps> = (props) => {
               style={props.style}
               counter={props.counter}
               country={props.country}
+              atmosphere={props.atmosphere}
               freshPlace={i === 0 || beat.place !== props.beats[i - 1]?.place}
             />
             {beat.narrationAudio && <Html5Audio src={beat.narrationAudio} />}
