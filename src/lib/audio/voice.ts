@@ -58,7 +58,9 @@ export async function speak(
   who: "narrator" | { character: number },
   opts: { lengthScale?: number; voice?: string } = {},
 ): Promise<void> {
-  const voice = opts.voice ?? chosenVoice();
+  const picked = opts.voice ?? chosenVoice();
+  // "Mix it up" without a story to pick from (like a preview) reads with the default voice.
+  const voice = picked === "mix" ? DEFAULT_VOICE : picked;
   const engine = activeEngine(voice);
   if (engine === "kokoro") {
     const narrator = voice === "piper" ? DEFAULT_VOICE : voice;

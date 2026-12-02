@@ -19,6 +19,7 @@ import {
   type Theme,
 } from "../story";
 import { GOSSIP_SHAPES, HERO, NEIGHBORS, TOWN, episodeCast, shapeById, townFolk, type EpisodePlan } from "../town";
+import { defaultFlow, flowById, type Flow } from "../flows";
 
 const TOWN_INTRO =
   `Town Gossip episodes all happen in ${TOWN.name}, a paper-cutout storybook town. Pip (${HERO.role}) is in every episode. ` +
@@ -29,23 +30,23 @@ const TOWN_INTRO =
 const WHATIF_INTRO =
   `What If videos ask one wild question and answer it to the viewer, step by step, in the SECOND person ("you"). ` +
   `Pip (${HERO.role}), a paper-cutout puppet, plays "you" on screen; there is no other narrator character. ` +
-  "A counter at the top of the screen (depth, height, days, speed, socks...) climbs through the whole video, and every step is bigger, stranger and worse than the last. " +
+  "Each video is told in its own story flow: some climb a counter at the top of the screen, some count down to a moment, some follow a chain reaction, compare two ways, or set the movies against real life. " +
   "Every step is a REAL, checkable fact (a real depth, record, temperature, body effect or law of physics), told in plain words a kid understands. " +
-  "It opens on the question and ends on the most extreme step with a funny final line, so the video loops.";
+  "It opens on the question and ends with a funny final line, so the video loops.";
 
 const POV_INTRO =
   `POV Story videos are first-person mysteries told by Pip (${HERO.role}), a paper-cutout puppet in ${TOWN.name}, the paper-cutout storybook town. ` +
   "Each one starts from ONE strange rule everybody in town follows without knowing why (nobody whistles after dark, every door is painted twice a year, the bakery never sells bread on Tuesdays). " +
-  "Pip is the one kid who asks why, follows the clues, and finds THE REAL REASON, which is surprising, funny or kind, and makes sense of every clue. " +
+  "Pip is the one kid who digs into it and finds THE REAL REASON, which is surprising, funny or kind, and makes sense of everything before it. " +
   "No chosen ones, no deadly trials or games, no paradise, no villains taking over the town, no rules about colors, and no little sister. Stories come from town life, not the internet.";
 
 const COUNTRY_INTRO =
   `Country Story videos are true-fact travel stories. Pip (${HERO.role}), a paper-cutout puppet from ${TOWN.name}, travels to ONE real country and tells us, in first person, about the day something there completely confused him. ` +
   "The whole story is built around ONE real, checkable fact about that country (its nature, history, a custom, a law, food, geography or science). Pip runs into the fact the hard way, gets it wrong, and a local explains THE REAL REASON. " +
-  "It is a story with a plan, a funny mix-up, wrong guesses, a reveal and a payoff, NOT a list of facts. " +
+  "It is a STORY with a beginning, a middle and a payoff, NOT a list of facts, and each video is told in its own story flow. " +
   "Be warm and curious about the country: the joke is always on Pip being a tourist, never on the country or its people. No stereotypes, no politics, no religion jokes, no war, no disasters with victims, no living famous people.";
 
-function countryRules(pitch: Pitch, length: VideoLength): string[] {
+function countryRules(pitch: Pitch, length: VideoLength, flow: Flow): string[] {
   const r = rulesFor("country", length);
   const country = (pitch.era ?? "").trim() || "the country in the pitch";
   return [
@@ -54,45 +55,43 @@ function countryRules(pitch: Pitch, length: VideoLength): string[] {
     `The country is ${country}. Put it in 'country' (its usual English name, like "Iceland").`,
     "Narration is FIRST PERSON: Pip (character 0) tells it and says 'I', past tense, quick and friendly, like telling a friend about a trip.",
     `ONE short sentence per beat, ideally ${r.minWords + 3} to ${r.maxWords} words, so the picture changes about every 3 seconds.`,
-    "Story flow, in this order (each step is one or more beats):",
-    `  1. Beat 1 is the PASSPORT card ('card': 'passport'): a hook of 8 to 14 words that teases the strange thing that happened, like 'In Iceland, I waited all night for it to get dark. It never did.' Pip in its cast. No line.`,
-    "  2. The plan: why I came and what I expected, in two or three beats.",
-    "  3. I meet a local (character 1): one funny detail about them.",
-    "  4. The mix-up: I do what I'd do at home, and it goes wrong in a funny way because of the fact. Build it over several beats.",
-    "  5. My two wrong guesses about why, each sillier than the last.",
-    "  6. The reveal: a 'fact' card ('card': 'fact') whose narration starts with 'The real reason?' and states the real fact with a real number, date or name, 10 to 18 words.",
-    "  7. Why it's true, in two or three plain beats a kid understands (the local can say a line).",
-    "  8. I try again the local way, and it works, with a payoff.",
-    "  9. One more TRUE bonus fact that connects to the first one and surprises.",
-    "  10. The LAST beat is a 'postcard' card ('card': 'postcard') home: its narration starts with 'Dear Brickbury,' and gives a funny one-sentence lesson. No 'part 2', no 'follow for more', so it loops.",
+    ...flowSteps(flow),
+    "Cards: beat 1 is the PASSPORT card ('card': 'passport'), a hook of 8 to 14 words with Pip in its cast and no line. The reveal is ONE 'fact' card ('card': 'fact') whose narration starts with 'The real reason?' and states the real fact with a real number, date or name, 10 to 18 words. The LAST beat is the 'postcard' card ('card': 'postcard'): its narration starts with 'Dear Brickbury,' and gives a funny one-sentence lesson. No 'part 2', no 'follow for more', so it loops.",
     "Every fact must be TRUE and checkable. When you are not sure of a fact, use a different one. Put the real fact and the bonus fact in 'mechanism', in two plain sentences with the numbers.",
     "On beats where the story moves somewhere new, set 'place' to the real town, city or spot in that country (like 'Reykjavik' or 'Lake Myvatn'), 1 to 3 words; null keeps the last place.",
     `The local may say short lines (under ${r.maxLineWords} words), at most 5 in the story. Give the local a real, common first name from that country and a fitting color.`,
     "Use settings that fit each step and the country's climate, and change them as you go (city, harbor, market, cafe, forest, beach, canyon, mine, palace, castle, bedroom...). The 'beach' set has palm trees, so only use it for warm countries. Use 'time' to match the story.",
-    "Title: 5 to 10 words, title case, a mystery about the country (like 'Why the Sun Never Set in Iceland'). caption: one short line. hashtags: 4 to 6, including the country.",
+    "Title: 5 to 10 words, title case, a mystery about the country (like 'Why Nobody Tips in This Country', but your own). caption: one short line. hashtags: 4 to 6, including the country.",
   ];
 }
 
-function povRules(length: VideoLength): string[] {
+function povRules(length: VideoLength, flow: Flow): string[] {
   const r = rulesFor("pov", length);
   return [
     `STYLE POV STORY. ${r.minBeats} to ${r.maxBeats} beats, ${r.seconds} seconds.`,
     POV_INTRO,
     "Narration is FIRST PERSON: Pip (character 0) tells it and says 'I', past tense, casual and quick, like telling a friend.",
     `ONE short sentence per beat, ideally ${r.minWords + 3} to ${r.maxWords} words, so the picture changes about every 3 seconds.`,
-    "Story flow, in this order (each step is one or more beats):",
-    "  1. Beat 1 states the rule as a plain fact of life, 6 to 14 words, like 'In Brickbury, nobody is allowed to whistle after dark.'",
-    "  2. How the town lives with it: two or three quick, funny specifics.",
-    "  3. Why it matters to me: the rule gets in MY way, or I'm the only one who asks why.",
-    "  4. The day it happens: I break the rule or start asking, and something odd happens.",
-    "  5. Three clues, each from a different neighbor or place, and each one changes what I think. Start them 'First clue:', 'Second clue:', 'Last clue:'.",
-    "  6. The scary theory everyone believes, and for a moment it looks true.",
-    "  7. The real reason, revealed in two or three beats: surprising, funny or kind, and it explains every clue. Start the reveal beat with 'The real reason?'",
-    "  8. What changes after, and a last beat that is a small joke calling back to the rule. No 'part 2', no 'follow for more'.",
+    ...flowSteps(flow),
+    "The reveal beat starts with 'The real reason?'. No 'part 2', no 'follow for more'.",
     `Neighbors may say short lines (under ${r.maxLineWords} words), at most 5 in the story.`,
     "Use settings that fit each step and change them as you go (town, plaza, market, cafe, bedroom, forest, harbor, workshop...).",
-    "Title: 'The Real Reason' plus the rule, 5 to 10 words, title case (like 'The Real Reason Nobody Whistles After Dark'). caption: one short line. hashtags: 4 to 6.",
+    "Title: 'The Real Reason' plus the rule, 5 to 10 words, title case. caption: one short line. hashtags: 4 to 6.",
   ];
+}
+
+/** The story flow as numbered steps for the writer. */
+function flowSteps(flow: Flow): string[] {
+  return [
+    `STORY FLOW for this video: "${flow.name}". ${flow.plan}`,
+    "Tell it in these steps, in this order (each step is one or more beats). This flow is what makes this video different from the others, so follow it closely:",
+    ...flow.beats.map((b, i) => `  ${i + 1}. ${b}`),
+  ];
+}
+
+/** The flow a pitch or story was planned with, or the style's original flow. */
+export function flowFor(style: StoryStyle, id: string | null | undefined): Flow | undefined {
+  return flowById(style, id) ?? defaultFlow(style);
 }
 
 /** Long videos ask for the clip stretches in the answer too. */
@@ -162,10 +161,15 @@ export function pitchesPrompt(opts: {
   count: number;
   niche?: ScoutInsights | null;
   plans?: EpisodePlan[]; // Town Gossip: one story shape and neighbor line-up per pitch
+  flows?: Flow[]; // What If, POV, Country and Twist Tale: one story flow per pitch
 }): string {
+  const flowLines = (opts.flows ?? []).map((f, i) => `Pitch ${i + 1}: story flow "${f.name}": ${f.plan}${f.counter === "none" ? " (no counter)" : f.counter === "down" ? " (the counter counts down)" : ""}`);
+  const flowNote = flowLines.length
+    ? ["Each pitch below has its own STORY FLOW: the way the story is told, not just its topic. Invent an idea that suits that flow, so no two pitches feel alike:", ...flowLines].join("\n")
+    : "";
   const styleNote =
     opts.style === "twist"
-      ? "Style TWIST TALE: a 60-second tale built on a REAL, checkable mechanism (a clever trick, an invention, a law of physics, a psychology effect or a true historical event). Someone does something that looks foolish, everyone laughs, the sensible choice seems right, then it fails and the hero's strange act turns out to be genius because of that mechanism. Characters and story are original; only the mechanism is real. Avoid mechanisms you are not sure about."
+      ? "Style TWIST TALE: a 60-second tale built on a REAL, checkable mechanism (a clever trick, an invention, a law of physics, a psychology effect or a true historical event). Something that looks strange or foolish turns out to be genius because of that mechanism, told in the pitch's own story flow. Characters and story are original; only the mechanism is real. Avoid mechanisms you are not sure about.\n" + flowNote
       : opts.style === "gossip"
       ? [
           "Style TOWN GOSSIP: 60-second comedy episodes of small-town life, each told in a different story flow (a what if, a whodunit, a rewind, plan vs. reality, a nature documentary, a heist...), with an ending that makes people rewatch and comment.",
@@ -180,19 +184,22 @@ export function pitchesPrompt(opts: {
       ? [
           "Style WHAT IF: 60-second 'What if you...' videos that escalate one wild question with real facts.",
           WHATIF_INTRO,
-          "Pick questions where a single number can climb the whole time (meters dug, kilometers climbed, days without X, speed, size, how many) and where the real facts get more surprising at each step. Mix science, space, the human body, animals, history and everyday life; don't pitch the same kind of question twice.",
+          "Pick questions that suit each pitch's flow, where the real facts get more surprising at each step. Mix science, space, the human body, animals, history, food, money, nature and everyday life; don't pitch the same kind of question twice, and don't pitch digging, falling or climbing again unless the flow truly needs it.",
+          flowNote,
         ].join("\n")
       : opts.style === "pov"
       ? [
           "Style POV STORY: first-person story-time mysteries about the real reason behind a strange town rule.",
           POV_INTRO,
           "Pitch rules that feel oddly specific and believable, where the real reason is a genuine surprise. Vary them: some funny, some sweet, some spooky-but-safe.",
+          flowNote,
         ].join("\n")
       : opts.style === "country"
       ? [
           "Style COUNTRY STORY: first-person trip stories, each built around one real fact about one country.",
           COUNTRY_INTRO,
-          "Pick a different country for each pitch, from different parts of the world, and facts most people don't know but can check. The fact must cause a funny mix-up for a tourist. Don't pitch a country we just did.",
+          "Pick a different country for each pitch, from different parts of the world (Asia, Africa, the Americas, Europe, Oceania), and facts most people don't know but can check, about different things (food, nature, a custom, history, a law, animals, sport, science). Don't pitch a country we just did.",
+          flowNote,
         ].join("\n")
       : opts.style === "hook"
       ? "Style HOOK: first-person underdog stories. A world with one clear rule (everyone gets a power, mark, rank or creature at a certain age). The overlooked hero turns out to be far beyond everyone else, ending on a cliffhanger."
@@ -213,11 +220,11 @@ export function pitchesPrompt(opts: {
     opts.style === "gossip"
       ? `Pitch ${opts.count} episodes, in the order above. Each pitch: title (3 to 7 words, catchy), logline (one sentence), genre (one or two words), twist (the ending in one sentence), era (the flow's id: ${(opts.plans ?? []).map((p) => p.shape.id).join(", ")}, in order) and skeptic (the neighbors' names, comma separated, exactly as given).`
       : opts.style === "whatif"
-      ? `Pitch ${opts.count} different What If videos. Each pitch: title (starts with "What If You", 4 to 8 words, title case), logline (one sentence), genre (one or two words, like science or space), twist (the final, most extreme step and its funny line), mechanism (the real facts the steps are built on, in two or three plain sentences, with real numbers) and era (the counter as "LABEL | unit", for example "DEPTH | m", "DAYS AWAKE | days" or "SPEED | km/h").`
+      ? `Pitch ${opts.count} different What If videos. Each pitch: title (starts with "What If You", 4 to 8 words, title case), logline (one sentence), genre (one or two words, like science or space), twist (the final, most extreme step and its funny line), mechanism (the real facts the steps are built on, in two or three plain sentences, with real numbers) and era (the counter as "LABEL | unit", for example "TIME LEFT | min", "DAYS AWAKE | days" or "SPEED | km/h", or "none" when the flow has no counter).`
       : opts.style === "pov"
       ? `Pitch ${opts.count} different POV stories. Each pitch: title ("The Real Reason" plus the rule, 5 to 10 words, title case), logline (the rule and why it matters to Pip, one sentence), genre (one or two words, like mystery or comedy), twist (the real reason, in one sentence) and skeptic (the scary theory everyone believes, in one sentence).`
       : opts.style === "country"
-      ? `Pitch ${opts.count} different Country Stories. Each pitch: title (a mystery about the country, 5 to 10 words, title case), logline (what confuses Pip there, one sentence), genre (one or two words, like nature or customs), twist (the real reason, in one sentence), mechanism (the real fact and one related bonus fact, in two plain sentences with real numbers), era (the country's name only) and skeptic (the local Pip meets: a common first name from that country and who they are, like "Sigga, a bus driver").`
+      ? `Pitch ${opts.count} different Country Stories. Each pitch: title (a mystery about the country, 5 to 10 words, title case), logline (what happens to Pip there, one sentence), genre (one or two words, like nature or customs), twist (the real reason, in one sentence), mechanism (the real fact and one related bonus fact, in two plain sentences with real numbers), era (the country's name only) and skeptic (the local Pip meets: a common first name from that country and who they are, like "Sigga, a bus driver").`
       : opts.style === "twist"
       ? `Pitch ${opts.count} different original stories. Each pitch: title (4 to 8 words, title case, framed as a mystery like "Why ...", "How ... Worked" or "The ... That ...", no emoji or hashtags), logline (one sentence), genre (one or two words), twist (the payoff in one sentence), mechanism (the real trick or fact, explained correctly in one or two plain sentences), era (when and where it is set) and skeptic (who mocks the hero).`
       : `Pitch ${opts.count} different original stories. Each pitch: title (max 6 words), logline (one sentence), genre (one or two words) and twist (the surprise in one sentence).`,
@@ -292,23 +299,29 @@ export function whatifCounter(pitch: Pick<Pitch, "era">): { label: string; unit:
   return { label: (label || "LEVEL").toUpperCase().slice(0, 28), unit: (unit ?? "").slice(0, 12) };
 }
 
-function whatifRules(pitch: Pitch, length: VideoLength): string[] {
+function whatifRules(pitch: Pitch, length: VideoLength, flow: Flow): string[] {
   const r = rulesFor("whatif", length);
   const counter = whatifCounter(pitch);
   const cast = episodeCast([]);
+  const mode = flow.counter ?? "up";
   return [
     `STYLE WHAT IF. ${r.minBeats} to ${r.maxBeats} beats, ${r.seconds} seconds, ${spokenWords(length, "150 to 200")} spoken words in total.`,
     WHATIF_INTRO,
     `'characters' JSON (Pip plays "you"; you may add at most 2 extra one-off characters, like a pilot or a scientist): ${JSON.stringify(cast)}`,
-    `'counter' JSON: ${JSON.stringify(counter)}. Pick a different label or unit only if it reads better.`,
+    mode === "none"
+      ? "This video has NO counter: 'counter' is null and every 'value' is null."
+      : `'counter' JSON: ${JSON.stringify(counter)}. Pick a different label or unit only if it reads better. ${
+          mode === "down"
+            ? "The counter COUNTS DOWN: each beat's 'value' is smaller than or equal to the one before, ending at 0."
+            : "The counter only goes UP: each beat's 'value' is bigger than or equal to the one before, in growing jumps."
+        } Say the number in the narration the way a person says it ('Four kilometers.', 'Ten minutes left.'), then the fact.`,
     `Beat 1 is the QUESTION card ('card': 'question'): its narration is the question itself, starting with "What if you", 6 to 12 words. Pip in its cast. No value, no line.`,
-    "Beat 2 starts at the beginning (the counter's starting value, usually 0) in an everyday place.",
-    "Then climb: each beat (or pair of beats) is one step with a bigger 'value' and one real fact about what happens to you there. Make the steps jump in size (1, 10, 100, 1,000...), and make each step more surprising or worse than the last. Values never go down.",
-    "Say the number in the narration the way a person says it ('Four kilometers.', 'Day three.'), then the fact. Facts must be true and correctly explained; when you are not sure of a fact, leave it out.",
+    ...flowSteps(flow),
+    "Every fact must be true and correctly explained; when you are not sure of a fact, leave it out.",
     "Second person, present tense: 'you grab a shovel', 'your ears pop'. ONE or two short sentences per beat, ideally 6 to 14 words, so the picture changes about every 3 seconds.",
-    "Pip's mood and action should show how 'you' feel at each step (excited at first, then surprised, scared, exhausted).",
+    "Pip's mood and action should show how 'you' feel at each step.",
     `Pip may say up to 3 short, funny lines (under ${r.maxLineWords} words) as reactions.`,
-    "The LAST beat is the most extreme step, with a funny closing line. No 'part 2', no 'follow for more', so it loops.",
+    "No 'part 2', no 'follow for more', so it loops.",
     "Use settings that fit each step and change them as you go (for example forest, mine, canyon, space, beach, city, lab, harbor).",
     "Put the real facts you used in 'mechanism', in one or two plain sentences.",
     "Title: the question, 4 to 8 words, title case. caption: one short line. hashtags: 4 to 6.",
@@ -320,22 +333,17 @@ function spokenWords(length: VideoLength, short: string): string {
   return length === "long" ? "380 to 460" : short;
 }
 
-export function storyPrompt(pitch: Pitch, style: StoryStyle, length: VideoLength = "short", cast: Character[] = []): string {
+export function storyPrompt(pitch: Pitch, style: StoryStyle, length: VideoLength = "short", cast: Character[] = [], recent: string[] = []): string {
   // Every number in the prompt comes from the same rules Vera checks against, for this length.
   const r = rulesFor(style, length);
+  const flow = flowFor(style, pitch.flow);
   const styleRules =
     style === "twist"
       ? [
           `STYLE TWIST TALE. ${r.minBeats} to ${r.maxBeats} beats, ${r.seconds} seconds, ${spokenWords(length, "170 to 200")} spoken words in total.`,
           "Each beat's narration is 1 or 2 short sentences. One third-person narrator tells it ('he', 'she' or a first name), fast and casual.",
-          "Beat plan, in order:",
-          "1. A strange act with NO context: the hero does something that looks foolish (beat 1 only).",
-          "2. Start the next beat with 'You see,' and set up the stakes in 2 or 3 beats.",
-          "3. Everyone mocks the hero: exactly one short quoted mocking line, given as 'line' with the skeptic as 'speaker'.",
-          "4. The rival's sensible choice looks right; the hero is shamed.",
-          "5. A ticking sign: something slowly changes.",
-          "6. The payoff: the rival's choice fails (use an sfx like crash, snap or rumble here).",
-          "7. The mechanism explained correctly in 2 or 3 plain beats, using a 'prop' close-up where an object helps.",
+          ...flowSteps(flow ?? defaultFlow("twist")!),
+          "Exactly one short quoted doubting or mocking line, given as 'line' with that character as 'speaker'.",
           "The final beat ends on the punch line. No cliffhanger, no 'part 2', no outro, so the video loops.",
           "The mechanism must be real and explained correctly. Put it in one or two plain sentences in the 'mechanism' field.",
           "Title: 4 to 8 words, title case, mystery framing. caption: the title only. hashtags: an empty list.",
@@ -343,15 +351,15 @@ export function storyPrompt(pitch: Pitch, style: StoryStyle, length: VideoLength
       : style === "gossip"
       ? gossipRules(pitch, length)
       : style === "whatif"
-      ? whatifRules(pitch, length)
+      ? whatifRules(pitch, length, flow!)
       : style === "country"
       ? [
-          ...countryRules(pitch, length),
+          ...countryRules(pitch, length, flow!),
           `'characters' JSON: Pip first, exactly ${JSON.stringify(episodeCast([])[0])}, then the local${pitch.skeptic ? ` (${pitch.skeptic})` : ""}, and at most one more one-off character.`,
         ]
       : style === "pov"
       ? [
-          ...povRules(length),
+          ...povRules(length, flow!),
           `'characters' JSON (Pip is "I"; the neighbors may change color but keep their names): ${JSON.stringify(cast.length ? cast : episodeCast([]))}`,
         ]
       : style === "hook"
@@ -377,7 +385,7 @@ export function storyPrompt(pitch: Pitch, style: StoryStyle, length: VideoLength
     `Genre: ${pitch.genre}`,
     `Twist: ${pitch.twist}`,
     pitch.mechanism ? `Real mechanism: ${pitch.mechanism}` : "",
-    pitch.era ? `Era and place: ${pitch.era}` : "",
+    pitch.era && style !== "whatif" ? `Era and place: ${pitch.era}` : "",
     pitch.skeptic
       ? style === "pov"
         ? `The scary theory everyone believes: ${pitch.skeptic}`
@@ -385,6 +393,8 @@ export function storyPrompt(pitch: Pitch, style: StoryStyle, length: VideoLength
         ? `The local Pip meets: ${pitch.skeptic}`
         : `Who mocks the hero: ${pitch.skeptic}`
       : "",
+    recent.length ? `Our last videos were: ${recent.slice(0, 6).join("; ")}. This one must feel completely different: a different setting, different jokes, different sentence openings and a different ending.` : "",
+    "Never copy the example sentences in these instructions; write your own.",
     "",
     ...styleRules,
     ...(length === "long" ? longRules(style) : []),
@@ -407,24 +417,27 @@ export function storyPrompt(pitch: Pitch, style: StoryStyle, length: VideoLength
 }
 
 export function editPrompt(story: Story, style: StoryStyle, issues: string[]): string {
+  const flow = flowFor(style, story.flow);
+  const flowCheck = flow ? `It must follow its story flow, "${flow.name}": ${flow.plan} Steps: ${flow.beats.map((b, i) => `${i + 1}. ${b}`).join(" ")} If it drifted into a different flow, fix it (verdict 'fixed').` : "";
   return [
     `You are Vera, the story editor. Review this ${style.toUpperCase()} story before it goes to animation.`,
     issues.length
       ? `Our rule checker already found and patched these problems: ${issues.join("; ")}.`
       : "Our rule checker found no problems.",
     style === "twist"
-      ? "Check: beat 1 is a strange act with no context; a 'You see,' setup; one quoted mocking line; the sensible choice looks right, then fails; the mechanism is explained in plain words; it ends on the punch line with no cliffhanger. FACT CHECK: the 'mechanism' must be real and explained correctly. If it is wrong, made up, or you are not sure it is true, the verdict is 'rejected'."
+      ? "Check: one quoted doubting or mocking line; the mechanism is explained in plain words; it ends on the punch line with no cliffhanger. FACT CHECK: the 'mechanism' must be real and explained correctly. If it is wrong, made up, or you are not sure it is true, the verdict is 'rejected'."
       : style === "gossip"
       ? "Check: Pip is character 0; beat 1 is a 'headline' card with a punchy headline; Mabel the pigeon narrates in first person, gossipy and short; the middle follows one clear story flow (a what if, a whodunit, a rewind, plan vs. reality, two sides, a documentary, a heist, a week of days, a top five, a training montage, theories, or a new neighbor); it does NOT use the 'something spreads and everyone copies it one by one' pattern (if it does, rewrite it, verdict 'fixed'); each neighbor does something only they would do; the last beat is a 'correction' card starting with 'Correction:' that lands the twist; no 'part 2' or 'follow'; it is actually funny; no catchphrase repeated over and over; it's about town life, not the internet; no real app, brand or person is named."
       : style === "whatif"
-      ? "Check: beat 1 is a 'question' card starting with 'What if you'; narration is second person ('you'), present tense, short; 'counter' is set and every step has a 'value' that only goes up, in big jumps; each step is more extreme than the last; it ends on the most extreme step with a funny line and no 'part 2'. FACT CHECK every number and claim: depths, heights, temperatures, records, body effects. Fix anything wrong with small edits (verdict 'fixed'); if the core idea is false or you are not sure the facts are true, the verdict is 'rejected'."
+      ? `Check: beat 1 is a 'question' card starting with 'What if you'; narration is second person ('you'), present tense, short; ${flow?.counter === "none" ? "'counter' is null and no beat has a 'value'" : flow?.counter === "down" ? "'counter' is set and the 'value' only goes down, ending at 0" : "'counter' is set and every step has a 'value' that only goes up, in big jumps"}; it ends with a funny line and no 'part 2'. FACT CHECK every number and claim: depths, heights, temperatures, records, body effects. Fix anything wrong with small edits (verdict 'fixed'); if the core idea is false or you are not sure the facts are true, the verdict is 'rejected'.`
       : style === "pov"
-      ? "Check: Pip is character 0 and narrates in first person ('I'); beat 1 states one strange town rule as a plain fact; the story follows the flow: how the town lives with it, why it matters to me, the day it happens, three clues, the scary theory, then 'The real reason?' reveal that explains every clue, and a small joke callback to end; sentences are short; no chosen ones, deadly trials, paradise, color rules, villains taking over or little sister; no 'part 2'. If 'highlights' are present, keep them and keep their beat numbers right after any edit."
+      ? "Check: Pip is character 0 and narrates in first person ('I'); the story is about one strange town rule; a 'The real reason?' reveal explains it; sentences are short; no chosen ones, deadly trials, paradise, color rules, villains taking over or little sister; no 'part 2'. If 'highlights' are present, keep them and keep their beat numbers right after any edit."
       : style === "country"
-      ? "Check: Pip is character 0 and narrates in first person ('I'); 'country' is set to a real country; beat 1 is a 'passport' card with a short hook; it is a STORY (plan, mix-up, two wrong guesses, reveal, trying again, bonus fact), not a list of facts; the reveal is a 'fact' card starting with 'The real reason?'; the last beat is a 'postcard' card starting with 'Dear Brickbury,'; sentences are short; the joke is on Pip the tourist, never on the country or its people; no stereotypes, politics or religion jokes. FACT CHECK every fact, number, date and place name about the country. Fix small mistakes (verdict 'fixed'); if the main fact is false or you are not sure it is true, the verdict is 'rejected'. If 'highlights' are present, keep them and keep their beat numbers right after any edit."
+      ? "Check: Pip is character 0 and narrates in first person ('I'); 'country' is set to a real country; beat 1 is a 'passport' card with a short hook; it is a STORY, not a list of facts; the reveal is a 'fact' card starting with 'The real reason?'; the last beat is a 'postcard' card starting with 'Dear Brickbury,'; sentences are short; the joke is on Pip the tourist, never on the country or its people; no stereotypes, politics or religion jokes. FACT CHECK every fact, number, date and place name about the country. Fix small mistakes (verdict 'fixed'); if the main fact is false or you are not sure it is true, the verdict is 'rejected'. If 'highlights' are present, keep them and keep their beat numbers right after any edit."
       : style === "hook"
       ? "Check: first line states the world's rule; first person; underdog; clear reveal far beyond everyone; shocked reactions; ends on a cliffhanger; every narration line is short and punchy."
       : "Check: clear setup, problem, turn and payoff; gentle and funny; no moral lecture.",
+    flowCheck,
     "Also check it is original, all-ages and mentions no real people or brands.",
     "If it is good, verdict 'approved' and story null.",
     "If you can improve it with small edits, verdict 'fixed' and return the full corrected story (same shape, same rules).",
@@ -436,7 +449,9 @@ export function editPrompt(story: Story, style: StoryStyle, issues: string[]): s
     JSON.stringify(story),
     "",
     'Answer as JSON: {"verdict":"approved|fixed|rejected","issues":["..."],"story":null}',
-  ].join("\n");
+  ]
+    .filter((l) => l !== "")
+    .join("\n");
 }
 
 /**

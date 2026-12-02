@@ -7,6 +7,7 @@ import path from "node:path";
 import { config } from "../config";
 import type { Look, MusicMood, Story, StoryStyle, VideoProps } from "../story";
 import type { StagedPlan } from "./art";
+import { pickAtmosphere } from "../atmosphere";
 
 let bundlePromise: Promise<string> | null = null;
 
@@ -88,6 +89,8 @@ export function buildProps(opts: {
     characters: opts.story.characters,
     counter: opts.story.counter ?? null,
     country: opts.story.country ?? null,
+    atmosphere: pickAtmosphere(opts.story, opts.style),
+    flow: opts.story.flow ?? null,
     beats: opts.plan.beats.map(({ narrationFile, lineFile, ...b }) => ({
       ...b,
       narrationAudio: url(narrationFile),
@@ -132,8 +135,9 @@ export async function renderVideo(opts: {
       inputProps,
       browserExecutable,
       crf: 22,
-      // Leave half the computer free so the studio page (and everything else) stays responsive.
-      concurrency: Math.max(1, Math.floor(os.cpus().length / 2)),
+      // Leave half the computer free so the studio page (and everything else) stays responsive
+      // (REELHOUSE_RENDER_THREADS overrides it).
+      concurrency: Number(process.env.REELHOUSE_RENDER_THREADS) || Math.max(1, Math.floor(os.cpus().length / 2)),
       imageFormat: "jpeg",
       jpegQuality: 88,
       onProgress: ({ progress }) => {

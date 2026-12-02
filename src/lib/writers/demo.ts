@@ -771,8 +771,8 @@ export function demoThemes(): Theme[] {
   ];
 }
 
-export function demoPitches(style: StoryStyle, usedTitles: string[]): Pitch[] {
-  const used = new Set(usedTitles.map((t) => t.toLowerCase()));
+export function demoPitches(style: StoryStyle, usedTitles: string[], allowRepeats = true): Pitch[] {
+  const used = new Set(usedTitles.map((t) => t.toLowerCase().replace(/\s+\d+$/, "")));
   const all: Pitch[] =
     style === "twist"
       ? TWIST_TALES.map((t) => t.pitch)
@@ -793,8 +793,11 @@ export function demoPitches(style: StoryStyle, usedTitles: string[]): Pitch[] {
         }))
       : COZY_TALES.map((t) => ({ title: t.title, logline: t.logline, genre: t.genre, twist: t.twist }));
   const fresh = all.filter((p) => !used.has(p.title.toLowerCase()));
-  // When every template has been used, number the titles so they stay unique.
   if (fresh.length) return fresh;
+  // Every built-in sample has been made. When a real AI writer is set up but had trouble this
+  // time, make nothing rather than a repeat of an old video with a number on the end.
+  if (!allowRepeats) return [];
+  // Demo-only studios: number the titles so they stay unique.
   const n = usedTitles.length + 1;
   return all.map((p) => ({ ...p, title: `${p.title} ${n}` }));
 }

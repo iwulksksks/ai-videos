@@ -10,6 +10,9 @@ import { PropArt } from "./art/Props";
 import { PaperCharacterArt } from "./art/PaperCharacter";
 import { Counter, NewsCard, PAPER_LAYER_FILTER, PaperFinish, Pigeon, QuestionCard, TornCaption } from "./Paper";
 import { FactPostcard, HomePostcard, LuggageTag, PassportCard, SnapshotFrame, TicketCaption } from "./Trip";
+import { GradeWash, Weather } from "./art/Atmosphere";
+import { PillCaption, PosterCaption, StickyCaption } from "./Captions";
+import type { Atmosphere } from "../lib/atmosphere";
 import { HookCaption, NarratorBox, SingleWordCaption, SpeechBubble } from "./Text";
 
 const FEET_Y = 1560;
@@ -46,7 +49,17 @@ function camera(beat: StagedBeat, frame: number, style: StoryStyle): CameraState
 
 // Depth of field is faked with "atmospheric haze" (a see-through wash of sky color on far layers).
 // A real CSS blur looks similar but makes CPU rendering about 3 times slower.
-function Layer({ children, depth, cam, look, haze = 0, hazeColor = "#ffffff", paper = false }: { children: React.ReactNode; depth: number; cam: CameraState; look: Look; haze?: number; hazeColor?: string; paper?: boolean }) {
+/** How a video re-dresses the shared sets: mirrored left to right, and/or shifted in color. */
+type SetLook = { mirror: boolean; hue: number };
+
+function setLook(sets: number | undefined, setting: string): SetLook {
+  if (!sets) return { mirror: false, hue: 0 };
+  const hues = [0, 18, -18, 32, -30, 12, -12, 26];
+  // The classroom has writing on its board, so it is never mirrored.
+  return { mirror: sets % 2 === 1 && setting !== "classroom", hue: hues[Math.floor(sets / 2) % hues.length] };
+}
+
+function Layer({ children, depth, cam, look, haze = 0, hazeColor = "#ffffff", paper = false, dress }: { children: React.ReactNode; depth: number; cam: CameraState; look: Look; haze?: number; hazeColor?: string; paper?: boolean; dress?: SetLook }) {
   const deep = look === "2.5d";
   const f = deep ? depth : 1;
   const zoom = 1 + (cam.zoom - 1) * f;
@@ -59,18 +72,20 @@ function Layer({ children, depth, cam, look, haze = 0, hazeColor = "#ffffff", pa
         transform: `perspective(2400px) translate(${tx}px, ${ty}px) scale(${zoom}) rotateY(${rot}deg)`,
         transformOrigin: `50% ${(FEET_Y / HEIGHT) * 100}%`,
         // Paper look: the layer becomes a sheet of cut card with a white edge and a shadow.
-        filter: paper && depth >= 1 ? PAPER_LAYER_FILTER : undefined,
+        filter: [dress?.hue ? `hue-rotate(${dress.hue}deg)` : "", paper && depth >= 1 ? PAPER_LAYER_FILTER : ""].filter(Boolean).join(" ") || undefined,
       }}
     >
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} style={{ overflow: "visible" }}>
         {/* Paper look: every shape without its own outline gets a white cut edge. */}
-        {paper ? (
-          <g stroke="#fffaf0" strokeWidth={6} strokeLinejoin="round" style={{ paintOrder: "stroke" }}>
-            {children}
-          </g>
-        ) : (
-          children
-        )}
+        <g transform={dress?.mirror ? `translate(${WIDTH} 0) scale(-1 1)` : undefined}>
+          {paper ? (
+            <g stroke="#fffaf0" strokeWidth={6} strokeLinejoin="round" style={{ paintOrder: "stroke" }}>
+              {children}
+            </g>
+          ) : (
+            children
+          )}
+        </g>
         {deep && haze > 0 && <rect x={-700} y={-700} width={WIDTH + 1400} height={HEIGHT + 1400} fill={hazeColor} opacity={haze} />}
       </svg>
     </AbsoluteFill>
@@ -127,10 +142,15 @@ export const Scene: React.FC<{
   counter?: { label: string; unit: string } | null;
   country?: string | null;
   freshPlace?: boolean; // Country Story: the luggage tag changes on this beat
-}> = ({ beat, index, characters, look, style, counter, country, freshPlace }) => {
+  atmosphere?: { weather: string; grade: string; captions?: string; sets?: number } | null;
+  flow?: string | null; // the story flow: What If picks its opening card from it
+}> = ({ beat, index, characters, look, style, counter, country, freshPlace, atmosphere, flow }) => {
+  const atmo = (atmosphere ?? null) as Atmosphere | null;
   const frame = useCurrentFrame();
   const cam = camera(beat, frame, style);
-  const layers = sceneLayers(beat.setting, beat.time, `b${index}`);
+  const layers = sceneLayers(beat.setting, beat.time, `b${index}`, (atmosphere?.sets as number | undefined) ?? 0);
+  const look2 = atmosphere?.captions ?? null;
+  const dress = setLook(atmosphere?.sets as number | undefined, beat.setting);
   const deep = look === "2.5d";
   const lineEnd = beat.lineStartFrame + Math.max(beat.lineFrames, 30) + 8;
   const speaking = beat.speaker != null && !!beat.line && frame >= beat.lineStartFrame && frame < lineEnd;
@@ -143,7 +163,17 @@ export const Scene: React.FC<{
     ) : (
       beat.captions.map((c, i) =>
         frame >= c.from && frame < (i === beat.captions.length - 1 ? beat.durationInFrames : c.to) ? (
-          style === "country" ? (
+          isPaper(style) && look2 && look2 !== "torn" && !(look2 === "ticket" && style === "country") ? (
+            look2 === "sticky" ? (
+              <StickyCaption key={i} chunk={c} frame={frame - c.from} index={index * 10 + i} top={style === "whatif" ? 440 : style === "country" ? 400 : 260} />
+            ) : look2 === "pill" ? (
+              <PillCaption key={i} chunk={c} frame={frame - c.from} index={index * 10 + i} />
+            ) : look2 === "poster" ? (
+              <PosterCaption key={i} chunk={c} frame={frame - c.from} />
+            ) : (
+              <TicketCaption key={i} chunk={c} frame={frame - c.from} index={index * 10 + i} />
+            )
+          ) : style === "country" && look2 !== "torn" ? (
             <TicketCaption key={i} chunk={c} frame={frame - c.from} index={index * 10 + i} />
           ) : style === "twist" ? (
             <SingleWordCaption key={i} chunk={c} frame={frame - c.from} low={beat.camera === "insert"} />
@@ -169,14 +199,14 @@ export const Scene: React.FC<{
     </>
   ) : null;
   if (paper && beat.card === "question") {
-    return <QuestionCard beat={beat} frame={frame} characters={characters} />;
+    return <QuestionCard beat={beat} frame={frame} characters={characters} flow={flow} />;
   }
   if (paper && (beat.card === "headline" || beat.card === "correction")) {
     return <NewsCard beat={beat} frame={frame} characters={characters} kind={beat.card} />;
   }
   const counterTag =
     style === "whatif" && counter && beat.counterTo != null ? (
-      <Counter label={counter.label} unit={counter.unit} from={beat.counterFrom ?? beat.counterTo} to={beat.counterTo} frame={frame} duration={beat.durationInFrames} />
+      <Counter label={counter.label} unit={counter.unit} from={beat.counterFrom ?? beat.counterTo} to={beat.counterTo} frame={frame} duration={beat.durationInFrames} flow={flow} />
     ) : null;
 
   if (beat.camera === "insert" && beat.prop && beat.prop !== "none") {
@@ -204,10 +234,10 @@ export const Scene: React.FC<{
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000", overflow: "hidden", opacity: fadeIn }}>
-      <Layer depth={0.35} cam={cam} look={look} haze={paper ? 0.06 : beat.camera === "close" ? 0.3 : 0.16} hazeColor={SKY[beat.time].bottom} paper={paper}>
+      <Layer depth={0.35} cam={cam} look={look} haze={paper ? 0.06 : beat.camera === "close" ? 0.3 : 0.16} hazeColor={SKY[beat.time].bottom} paper={paper} dress={dress}>
         {layers.far}
       </Layer>
-      <Layer depth={1} cam={cam} look={look} paper={paper}>
+      <Layer depth={1} cam={cam} look={look} paper={paper} dress={dress}>
         {layers.mid}
       </Layer>
       <Layer depth={1} cam={cam} look={look}>
@@ -245,9 +275,11 @@ export const Scene: React.FC<{
           );
         })}
       </Layer>
-      <Layer depth={1.7} cam={cam} look={look} paper={paper}>
+      <Layer depth={1.7} cam={cam} look={look} paper={paper} dress={dress}>
         {layers.near}
       </Layer>
+      {atmo && <Weather atmosphere={atmo} setting={beat.setting} frame={frame} seed={beat.seed} />}
+      {atmo && <GradeWash grade={atmo.grade} />}
       {paper ? <PaperFinish /> : deep && <Lighting beat={beat} frame={frame} />}
       {speaking && speakerCast && (
         <SpeechBubble

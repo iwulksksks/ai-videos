@@ -4,6 +4,17 @@ import React, { useEffect, useState } from "react";
 import type { StudioState } from "@/lib/state";
 import { ROOMS, STAGE_LABEL, type RoomId } from "./rooms";
 import { VOICES } from "@/lib/audio/voice-list";
+import { FLOWS } from "@/lib/flows";
+
+/** The name of a story flow, like "The countdown", from its id (any style). */
+function flowName(id: string | null | undefined): string | null {
+  if (!id) return null;
+  for (const list of Object.values(FLOWS)) {
+    const f = list?.find((x) => x.id === id);
+    if (f) return f.name;
+  }
+  return null;
+}
 
 type Act = (room: RoomId, url: string, body?: unknown, method?: string) => Promise<unknown>;
 type Job = StudioState["jobs"][number];
@@ -129,7 +140,6 @@ function Producer({ state, act, pending }: { state: StudioState; act: Act; pendi
           <label>
             Story style
             <select value={form.style} onChange={(e) => set("style", e.target.value as typeof form.style)}>
-              <option value="twist">Twist Tale (60s, real trick, loops)</option>
               <option value="hook">Hook (60-90s, underdog, Part 2?)</option>
               <option value="cozy">Cozy (30-45s, gentle tale)</option>
               <option value="gossip">Town Gossip (60s, Brickbury comedy, loops)</option>
@@ -365,6 +375,7 @@ function Research({ state, act, pending }: { state: StudioState; act: Act; pendi
           {state.ideas.map((i) => (
             <li key={i.id}>
               <b>{i.title}</b> <span className="pill">{i.genre}</span>
+              {flowName(i.flow) && <span className="pill">Told as: {flowName(i.flow)}</span>}
               <p>{i.logline}</p>
               <p className="muted">Twist: {i.twist}</p>
               <div className="buttons">
@@ -388,6 +399,7 @@ function StoryView({ story }: { story: Story }) {
     <div className="story">
       <h3>{story.title}</h3>
       <p className="muted">{story.logline}</p>
+      {flowName(story.flow) && <p className="muted">Told as: {flowName(story.flow)}</p>}
       <p>
         {story.characters.map((c) => (
           <span key={c.name} className="pill" style={{ borderColor: c.color }}>

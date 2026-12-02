@@ -205,7 +205,9 @@ export function formatCounter(value: number, unit: string): string {
 }
 
 /** What If: a paper tag at the top that ticks through the whole video (depth, days, socks...). */
-export const Counter: React.FC<{ label: string; unit: string; from: number; to: number; frame: number; duration: number }> = ({ label, unit, from, to, frame, duration }) => {
+export const Counter: React.FC<{ label: string; unit: string; from: number; to: number; frame: number; duration: number; flow?: string | null }> = ({ label, unit, from, to, frame, duration, flow }) => {
+  // The countdown's counter is a red alarm panel, the survival timer a green stopwatch screen.
+  const tone = flow === "countdown" ? { bg: "#5a0f16", label: "#ff8a8a", digits: "#ffecec" } : flow === "how-long" ? { bg: "#0f3322", label: "#7dffb0", digits: "#e8fff0" } : { bg: "#231a14", label: "#ffd24d", digits: "#fbf6ea" };
   // Ticks quickly at the start of the beat, then holds so the number can be read.
   const t = interpolate(frame, [4, Math.max(6, Math.min(duration * 0.6, 40))], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const ease = 1 - Math.pow(1 - t, 3);
@@ -216,8 +218,8 @@ export const Counter: React.FC<{ label: string; unit: string; from: number; to: 
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: 150, pointerEvents: "none" }}>
       <div style={{ transform: `rotate(-1.5deg) scale(${pop})`, filter: "drop-shadow(8px 10px 0 rgba(40,20,10,0.35))" }}>
-        <div style={{ background: "#231a14", color: "#fbf6ea", padding: "14px 34px 18px", borderRadius: 18, boxShadow: `0 0 0 7px ${CUT}`, textAlign: "center", minWidth: 520 }}>
-          <div style={{ fontFamily: FREDOKA, fontSize: 34, letterSpacing: 6, color: "#ffd24d" }}>{label.toUpperCase()}</div>
+        <div style={{ background: tone.bg, color: tone.digits, padding: "14px 34px 18px", borderRadius: 18, boxShadow: `0 0 0 7px ${CUT}`, textAlign: "center", minWidth: 520 }}>
+          <div style={{ fontFamily: FREDOKA, fontSize: 34, letterSpacing: 6, color: tone.label }}>{label.toUpperCase()}</div>
           <div style={{ fontFamily: PLAYFAIR, fontSize: 96, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{formatCounter(shown, unit)}</div>
         </div>
       </div>
@@ -226,20 +228,67 @@ export const Counter: React.FC<{ label: string; unit: string; from: number; to: 
 };
 
 /** What If: the opening question on a big paper sign, with "you" (Pip) peeking underneath. */
-export const QuestionCard: React.FC<{ beat: StagedBeat; frame: number; characters: Character[] }> = ({ beat, frame, characters }) => {
+/** Each What If story flow opens on its own card: its own label, colors and a little paper icon. */
+const OPENERS: Record<string, { label: string; bg: [string, string]; accent: string; icon: string }> = {
+  climb: { label: "WHAT IF...", bg: ["#3d6fb0", "#142640"], accent: "#c8323c", icon: "?" },
+  countdown: { label: "COUNTDOWN", bg: ["#c8323c", "#4a1016"], accent: "#c8323c", icon: "clock" },
+  chain: { label: "CHAIN REACTION", bg: ["#2f8f5a", "#0f3322"], accent: "#1f7a4f", icon: "domino" },
+  "two-roads": { label: "TWO ROADS", bg: ["#7a4cff", "#26124f"], accent: "#6a2d8f", icon: "sign" },
+  "movie-vs-real": { label: "MOVIES vs. REAL LIFE", bg: ["#3a3a3a", "#0d0d0d"], accent: "#1f1f1f", icon: "clap" },
+  "how-long": { label: "HOW LONG WOULD YOU LAST?", bg: ["#e0861f", "#5a2a08"], accent: "#b0471c", icon: "clock" },
+};
+
+function OpenerIcon({ kind, pop }: { kind: string; pop: number }) {
+  const common = { position: "absolute" as const, right: -40, top: -90, transform: `rotate(12deg) scale(${pop})`, filter: "drop-shadow(8px 10px 0 rgba(0,0,0,0.35))" };
+  if (kind === "?") return null;
+  return (
+    <svg viewBox="0 0 240 240" width={240} height={240} style={common}>
+      <g stroke={CUT} strokeWidth={8} strokeLinejoin="round">
+        {kind === "clock" && (
+          <>
+            <circle cx={120} cy={130} r={92} fill="#ffd24d" />
+            <rect x={100} y={14} width={40} height={28} rx={6} fill="#ffd24d" />
+            <line x1={120} y1={130} x2={120} y2={70} stroke="#231a14" strokeWidth={12} strokeLinecap="round" />
+            <line x1={120} y1={130} x2={165} y2={150} stroke="#231a14" strokeWidth={10} strokeLinecap="round" />
+          </>
+        )}
+        {kind === "domino" &&
+          [0, 1, 2].map((i) => (
+            <rect key={i} x={20 + i * 66} y={50 + i * 12} width={54} height={140} rx={10} fill="#fbf6ea" transform={`rotate(${-8 - i * 14} ${47 + i * 66} 190)`} />
+          ))}
+        {kind === "sign" && (
+          <>
+            <rect x={110} y={40} width={20} height={190} fill="#8a5a3b" />
+            <path d="M 20 50 L 180 50 L 220 85 L 180 120 L 20 120 Z" fill="#ffd24d" />
+            <path d="M 220 140 L 60 140 L 20 175 L 60 210 L 220 210 Z" fill="#9fd3ff" />
+          </>
+        )}
+        {kind === "clap" && (
+          <>
+            <rect x={20} y={100} width={200} height={120} rx={10} fill="#231a14" stroke="#fbf6ea" />
+            <path d="M 20 60 L 210 20 L 220 70 L 30 110 Z" fill="#fbf6ea" />
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
+export const QuestionCard: React.FC<{ beat: StagedBeat; frame: number; characters: Character[]; flow?: string | null }> = ({ beat, frame, characters, flow }) => {
+  const op = OPENERS[flow ?? "climb"] ?? OPENERS.climb;
   const { fps } = useVideoConfig();
   const step = Math.floor(frame / 2) * 2;
   const s = spring({ frame: step, fps, config: { damping: 11, stiffness: 140 } });
   const q = spring({ frame: step - 10, fps, config: { damping: 7, stiffness: 220 } });
   const hero = characters[beat.cast[0]?.who ?? 0];
   // The card already says "What if...", so the big text carries on from it.
-  const words = beat.narration.replace(/^what if\s+/i, "").split(/\s+/);
+  const words = (op.label === "WHAT IF..." ? beat.narration.replace(/^what if\s+/i, "") : beat.narration).split(/\s+/);
   return (
-    <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 40%, #3d6fb0, #142640)", alignItems: "center", justifyContent: "center" }}>
+    <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 40%, ${op.bg[0]}, ${op.bg[1]})`, alignItems: "center", justifyContent: "center" }}>
       <PaperFinish />
       <div style={{ position: "absolute", top: 260, transform: `translateY(${(1 - s) * -900}px) rotate(${-3 + (1 - s) * 20}deg)` }}>
         <div style={{ width: 900, background: "#fbf6ea", padding: "50px 56px 60px", boxShadow: `0 0 0 9px ${CUT}, 18px 24px 0 rgba(0,0,0,0.35)`, borderRadius: 10, color: "#231a14", textAlign: "center" }}>
-          <div style={{ fontFamily: FREDOKA, fontSize: 44, letterSpacing: 8, color: "#c8323c" }}>WHAT IF...</div>
+          <div style={{ fontFamily: FREDOKA, fontSize: op.label.length > 16 ? 36 : 44, letterSpacing: op.label.length > 16 ? 4 : 8, color: op.accent }}>{op.label}</div>
           <div style={{ fontFamily: PLAYFAIR, fontSize: beat.narration.length > 44 ? 76 : 92, lineHeight: 1.05, marginTop: 14 }}>
             {words.map((w, i) => (
               <span key={i} style={/^(you|your)$/i.test(w.replace(/[^\p{L}]/gu, "")) ? { background: "#ffe14d", padding: "0 8px", borderRadius: 6 } : undefined}>
@@ -248,7 +297,8 @@ export const QuestionCard: React.FC<{ beat: StagedBeat; frame: number; character
             ))}
           </div>
         </div>
-        <div style={{ position: "absolute", right: -30, top: -70, fontFamily: PLAYFAIR, fontSize: 220, color: "#ffd24d", transform: `rotate(14deg) scale(${q})`, textShadow: `0 0 0 ${CUT}`, WebkitTextStroke: `8px ${CUT}`, paintOrder: "stroke" }}>?</div>
+        <OpenerIcon kind={op.icon} pop={q} />
+        <div style={{ display: op.icon === "?" ? "block" : "none", position: "absolute", right: -30, top: -70, fontFamily: PLAYFAIR, fontSize: 220, color: "#ffd24d", transform: `rotate(14deg) scale(${q})`, textShadow: `0 0 0 ${CUT}`, WebkitTextStroke: `8px ${CUT}`, paintOrder: "stroke" }}>?</div>
       </div>
       {hero && (
         <svg viewBox="0 0 1080 700" width={1080} height={700} style={{ position: "absolute", bottom: 0, overflow: "visible" }}>

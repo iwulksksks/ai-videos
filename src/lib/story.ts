@@ -86,6 +86,8 @@ export const PitchSchema = z.object({
   mechanism: z.string().max(300).nullable().optional(),
   era: z.string().max(80).nullable().optional(),
   skeptic: z.string().max(120).nullable().optional(),
+  // The story flow this pitch is told in (see flows.ts). Set by the studio, not the writer.
+  flow: z.string().max(40).nullable().optional(),
 });
 export const PitchesSchema = z.object({ pitches: z.array(PitchSchema).min(1).max(5) });
 export type Pitch = z.infer<typeof PitchSchema>;
@@ -137,6 +139,8 @@ export const StorySchema = z.object({
   counter: z.object({ label: z.string().min(1).max(28), unit: z.string().max(12) }).nullable().optional(),
   // Country Story: the real country the story happens in, like "Iceland"
   country: z.string().max(40).nullable().optional(),
+  // The story flow it was told in (see flows.ts). Set by the studio, not the writer.
+  flow: z.string().max(40).nullable().optional(),
   beats: z.array(BeatSchema).min(3).max(60),
   highlights: z.array(HighlightSchema).max(4).nullable().optional(),
   caption: z.string().min(4).max(400),
@@ -197,6 +201,8 @@ export type VideoProps = {
   musicMood: MusicMood;
   counter?: { label: string; unit: string } | null; // What If
   country?: string | null; // Country Story
+  flow?: string | null; // the story flow it was told in
+  atmosphere?: { weather: string; grade: string; captions?: string; sets?: number } | null; // this video's weather, color grade, caption look and set variant
   introFrames: number; // title card (cozy) or 0
   outroFrames: number; // "The End" / "Part 2?" card
   endText?: string | null; // TikTok clips: the end card says this instead (e.g. "Full story on YouTube")

@@ -15,6 +15,7 @@ import { getDb, log } from "./db";
 import { getSettings } from "./settings";
 import { FPS, type Look, type Pitch, type Story, type StoryStyle, type Theme, type VideoLength } from "./story";
 import { writePitches, writeStory } from "./writers";
+import { flowById, planFlows } from "./flows";
 
 export type Stage = "queued" | "script" | "qa" | "voice" | "art" | "edit" | "ship" | "done" | "failed" | "skipped";
 
@@ -48,6 +49,7 @@ export type IdeaRow = {
   mechanism: string | null;
   era: string | null;
   skeptic: string | null;
+  flow: string | null;
   status: "waiting" | "used";
   created_at: string;
 };
@@ -99,18 +101,29 @@ export async function pitchIdeas(opts: { theme?: Theme | null; count?: number } 
   const res = await writePitches({ theme, trends, brief: s.brief, usedTitles: used, style: s.style, count: opts.count ?? 4, niche, recent: recentEpisodes() });
   const usedLower = new Set(used.map((t) => t.toLowerCase()));
   const fresh = res.value.filter((p) => !usedLower.has(p.title.toLowerCase()));
-  const ins = getDb().prepare("INSERT INTO ideas (title, logline, genre, twist, theme, mechanism, era, skeptic) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-  for (const p of fresh) ins.run(p.title, p.logline, p.genre, p.twist, theme?.theme ?? null, p.mechanism ?? null, p.era ?? null, p.skeptic ?? null);
+  const ins = getDb().prepare("INSERT INTO ideas (title, logline, genre, twist, theme, mechanism, era, skeptic, flow) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  for (const p of fresh) ins.run(p.title, p.logline, p.genre, p.twist, theme?.theme ?? null, p.mechanism ?? null, p.era ?? null, p.skeptic ?? null, p.flow ?? null);
   log("research", `Pitched ${fresh.length} new idea${fresh.length === 1 ? "" : "s"} (${res.engine}).`);
   return waitingIdeas();
 }
 
-/** Town Gossip: the story shapes and neighbors of the last few episodes, so the next ones differ. */
-function recentEpisodes(): { shapes: string[]; neighbors: string[] } {
-  const rows = getDb().prepare("SELECT era, skeptic FROM ideas WHERE status = 'used' ORDER BY id DESC LIMIT 4").all() as { era: string | null; skeptic: string | null }[];
+/**
+ * What the last few videos used, so the next ones differ: Town Gossip's story shapes and neighbors,
+ * the other styles' story flows, and the last titles and loglines.
+ */
+function recentEpisodes(): { shapes: string[]; neighbors: string[]; flows: string[]; stories: string[] } {
+  const rows = getDb().prepare("SELECT title, logline, era, skeptic, flow FROM ideas WHERE status = 'used' ORDER BY id DESC LIMIT 6").all() as {
+    title: string;
+    logline: string;
+    era: string | null;
+    skeptic: string | null;
+    flow: string | null;
+  }[];
   return {
-    shapes: rows.map((r) => r.era ?? "").filter(Boolean),
+    shapes: rows.slice(0, 4).map((r) => r.era ?? "").filter(Boolean),
     neighbors: rows.slice(0, 2).flatMap((r) => (r.skeptic ?? "").split(",").map((n) => n.trim())).filter(Boolean),
+    flows: rows.slice(0, 3).map((r) => r.flow ?? "").filter(Boolean),
+    stories: rows.map((r) => `"${r.title}" (${r.logline})`),
   };
 }
 
@@ -132,6 +145,11 @@ export function pickBestIdea(): IdeaRow | null {
       const recent = recentEpisodes().shapes;
       if (i.era && recent.slice(0, 3).includes(i.era)) s -= 6; // don't make the same kind of story twice in a row
       if (i.era && recent[0] === i.era) s -= 6;
+    }
+    if (style !== "gossip" && i.flow) {
+      const recent = recentEpisodes().flows;
+      if (recent[0] === i.flow) s -= 8; // never the same story flow twice in a row
+      else if (recent.includes(i.flow)) s -= 3;
     }
     if (style === "cozy" && /(friend|tiny|little|cozy|home|cafe|warm)/i.test(i.logline + i.twist)) s += 3;
     s += i.theme ? 1 : 0;
@@ -162,14 +180,18 @@ async function runJob(job: JobRow): Promise<void> {
     ? (getDb().prepare("SELECT * FROM ideas WHERE id = ?").get(job.idea_id) as IdeaRow | undefined)
     : undefined;
   const pitch: Pitch = idea
-    ? { title: idea.title, logline: idea.logline, genre: idea.genre, twist: idea.twist, mechanism: idea.mechanism, era: idea.era, skeptic: idea.skeptic }
+    ? { title: idea.title, logline: idea.logline, genre: idea.genre, twist: idea.twist, mechanism: idea.mechanism, era: idea.era, skeptic: idea.skeptic, flow: idea.flow }
     : { title: job.title, logline: job.title, genre: "story", twist: "a surprise ending" };
 
   // Script Room
   update(job.id, { stage: "script", progress: 0, error: null });
   log("script", `Quill is writing "${pitch.title}".`, "info", job.id);
   const long = job.length === "long";
-  const written = await writeStory(pitch, job.style, job.id, job.length);
+  const recent = recentEpisodes();
+  // A video started without a planned flow gets one that the last videos didn't use.
+  if (!flowById(job.style, pitch.flow)) pitch.flow = planFlows(job.style, 1, recent.flows)[0]?.id ?? null;
+  const others = recent.stories.filter((t) => !t.startsWith(`"${pitch.title}"`));
+  const written = await writeStory(pitch, job.style, job.id, job.length, others);
   let story: Story = written.value;
   if (job.style === "twist" && !story.mechanism && pitch.mechanism) story = { ...story, mechanism: pitch.mechanism };
   update(job.id, { story_json: JSON.stringify(story), engine: written.engine, title: story.title });

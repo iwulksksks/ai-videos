@@ -25,6 +25,7 @@ import { demoPitches, demoScout, demoStory, demoThemes } from "./demo";
 import { ollamaJson, ollamaStatus } from "./ollama";
 import { editPrompt, expandPrompt, gossipNeighbors, pitchesPrompt, scoutPrompt, storyPrompt, themesPrompt, whatifCounter } from "./prompts";
 import { planEpisodes, shapeById } from "../town";
+import { flowById, flowsFor, planFlows } from "../flows";
 
 export type WriterName = "ollama" | "claude" | "demo";
 export type Written<T> = { value: T; engine: WriterName };
@@ -46,21 +47,29 @@ async function write<T>(
   room: Room,
   schema: z.ZodType<T>,
   prompt: string,
-  demo: () => T | null,
+  demo: (onlyDemo: boolean) => T | null,
   jobId?: number,
 ): Promise<Written<T>> {
   const engines = await enginesToTry();
+  const onlyDemo = engines.length === 1;
   for (const engine of engines) {
-    try {
-      if (engine === "ollama") return { value: await ollamaJson(schema, prompt), engine };
-      if (engine === "claude") return { value: await claudeJson(schema, prompt), engine };
-      const v = demo();
-      if (v !== null) return { value: v, engine };
-    } catch (e) {
-      log(room, `The ${engine} writer had trouble: ${(e as Error).message}. Trying the next one.`, "warn", jobId);
+    // A small local model sometimes fumbles one answer, so the AI writers get two tries.
+    const tries = engine === "demo" ? 1 : 2;
+    for (let t = 1; t <= tries; t++) {
+      try {
+        if (engine === "ollama") return { value: await ollamaJson(schema, prompt), engine };
+        if (engine === "claude") return { value: await claudeJson(schema, prompt), engine };
+        const v = demo(onlyDemo);
+        if (v !== null) return { value: v, engine };
+      } catch (e) {
+        const next = t < tries ? "Asking it again." : "Trying the next one.";
+        log(room, `The ${engine} writer had trouble: ${(e as Error).message}. ${next}`, "warn", jobId);
+      }
     }
   }
-  throw new Error("No writer could answer");
+  throw new Error(
+    onlyDemo ? "No writer could answer" : "The story AI couldn't answer this time, and the studio won't fill in with an old sample story. Try again in a moment.",
+  );
 }
 
 export async function writeThemes(items: string[], brief: string): Promise<Written<Theme[]>> {
@@ -83,14 +92,21 @@ export async function writePitches(opts: {
   style: StoryStyle;
   count: number;
   niche?: ScoutInsights | null;
-  recent?: { shapes: string[]; neighbors: string[] }; // Town Gossip: what the last episodes used
+  recent?: { shapes: string[]; neighbors: string[]; flows?: string[] }; // what the last episodes used
 }): Promise<Written<Pitch[]>> {
   // Town Gossip: every pitch gets its own story shape and neighbors, avoiding recent ones.
   const plans = opts.style === "gossip" ? planEpisodes(opts.count, opts.recent) : undefined;
-  const r = await write("research", PitchesSchema, pitchesPrompt({ ...opts, plans }), () => ({
-    pitches: demoPitches(opts.style, opts.usedTitles).slice(0, opts.count),
-  }));
+  // The other styles: every pitch gets its own story flow, avoiding the last few videos' flows.
+  const flows = flowsFor(opts.style).length ? planFlows(opts.style, opts.count, opts.recent?.flows ?? []) : undefined;
+  const r = await write("research", PitchesSchema, pitchesPrompt({ ...opts, plans, flows }), (onlyDemo) => {
+    const pitches = demoPitches(opts.style, opts.usedTitles, onlyDemo).slice(0, opts.count);
+    return pitches.length ? { pitches } : null;
+  });
   let pitches = r.value.pitches;
+  if (flows) {
+    // The writer answers in the order it was asked, so pitch i is told in flow i.
+    pitches = pitches.map((p, i) => ({ ...p, flow: flowById(opts.style, p.flow)?.id ?? flows[i % flows.length].id }));
+  }
   if (plans && r.engine !== "demo") {
     // Keep the plan even if the writer forgot to echo it back.
     pitches = pitches.map((p, i) => {
@@ -105,12 +121,31 @@ export async function writePitches(opts: {
   return { value: pitches, engine: r.engine };
 }
 
-export async function writeStory(pitch: Pitch, style: StoryStyle, jobId?: number, length: VideoLength = "short"): Promise<Written<Story>> {
+export async function writeStory(
+  pitch: Pitch,
+  style: StoryStyle,
+  jobId?: number,
+  length: VideoLength = "short",
+  recent: string[] = [],
+): Promise<Written<Story>> {
   // POV Story: Pip plus two neighbors, picked from the title so a retry keeps the same cast.
   const cast = style === "pov" ? povCast(pitch.title) : [];
-  const r = await write("script", StorySchema, storyPrompt(pitch, style, length, cast), () => demoStory(pitch, style, length), jobId);
+  const r = await write("script", StorySchema, storyPrompt(pitch, style, length, cast, recent),
+    // The built-in sample stories are only for studios with no AI writer at all. With an AI set up,
+    // a sample here would be an old video with a new title, so it's better to fail and retry.
+    (onlyDemo) => (onlyDemo ? demoStory(pitch, style, length) : null),
+    jobId,
+  );
+  // Remember which story flow it was told in, so the editor and the counter follow it.
+  const flow = flowById(style, pitch.flow) ?? (r.engine === "demo" ? undefined : flowsFor(style)[0]);
+  if (flow && r.engine !== "demo") r.value.flow = flow.id;
+  if (style === "whatif" && flow?.counter === "none" && r.engine !== "demo") {
+    // This flow has no counter on screen.
+    r.value.counter = null;
+    r.value.beats.forEach((b) => (b.value = null));
+  }
   // What If: fall back to the counter the pitch planned when the writer leaves it out.
-  if (style === "whatif" && !r.value.counter) r.value.counter = whatifCounter(pitch);
+  else if (style === "whatif" && !r.value.counter) r.value.counter = whatifCounter(pitch);
   // Country Story: fall back to the country the pitch planned.
   if (style === "country" && !r.value.country && pitch.era) r.value.country = pitch.era.trim().slice(0, 40);
   // Small local models often stop well short of the beat count; stretch the draft to length.
@@ -199,6 +234,8 @@ export async function stretchStory(
 /** Keep new beats in line with the story around them, so the rule checks don't trip on them. */
 function cleanBeats(beats: Beat[], story: Story, style: StoryStyle, from: number, to: number): Beat[] {
   const n = story.characters.length;
+  const down = style === "whatif" && flowById(style, story.flow)?.counter === "down";
+  const noCounter = style === "whatif" && !story.counter;
   let floor = [...story.beats.slice(0, from)].reverse().find((b) => typeof b.value === "number")?.value ?? null;
   const ceiling = story.beats.slice(to + 1).find((b) => typeof b.value === "number")?.value ?? null;
   return beats
@@ -209,11 +246,17 @@ function cleanBeats(beats: Beat[], story: Story, style: StoryStyle, from: number
         out.speaker = null;
         out.line = null;
       }
-      if (style === "whatif" && typeof out.value === "number") {
-        // The counter only goes up.
+      if (noCounter) out.value = null;
+      else if (style === "whatif" && typeof out.value === "number") {
+        // The counter only goes one way: up, or down for a countdown.
         let v = out.value;
-        if (floor !== null && v < floor) v = floor;
-        if (ceiling !== null && v > ceiling) v = ceiling;
+        if (down) {
+          if (floor !== null && v > floor) v = floor;
+          if (ceiling !== null && v < ceiling) v = ceiling;
+        } else {
+          if (floor !== null && v < floor) v = floor;
+          if (ceiling !== null && v > ceiling) v = ceiling;
+        }
         out.value = v;
         floor = v;
       }

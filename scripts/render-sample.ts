@@ -1,5 +1,6 @@
 // npm run render:sample [twist|hook|cozy|gossip|whatif|pov|country] [2.5d|flat] [long]
 // "long" also cuts the TikTok clips into the clips folder.
+// npm run render:sample -- --story my-story.json renders a story saved as {"style": "...", "story": {...}}.
 // Renders a demo story end to end without the web app, to prove the video pipeline works.
 import fs from "node:fs";
 import path from "node:path";
@@ -21,13 +22,24 @@ async function main() {
   const { FPS } = await import("../src/lib/story");
   const { renderClips } = await import("../src/lib/agents/clips");
 
-  const arg = process.argv[2];
-  const style = arg === "cozy" || arg === "hook" || arg === "gossip" || arg === "whatif" || arg === "pov" || arg === "country" ? arg : "twist";
+  const { STYLES } = await import("../src/lib/story");
+  type Style = (typeof STYLES)[number];
+  const storyAt = process.argv.indexOf("--story");
+  const file = storyAt > 0 ? JSON.parse(fs.readFileSync(process.argv[storyAt + 1], "utf8")) : null;
+  const arg = file ? file.style : process.argv[2];
+  const style: Style = (STYLES as readonly string[]).includes(arg) && arg !== "twist" ? (arg as Style) : "twist";
   const length = process.argv.includes("long") ? "long" : "short";
-  const look = process.argv[3] === "flat" ? "flat" : "2.5d";
-  const pitch = demoPitches(style, [])[0];
-  console.log(`Script Room: writing "${pitch.title}" (${style}, ${look})`);
-  const checked = ruleCheck(demoStory(pitch, style, length), style, length);
+  const look = process.argv.includes("flat") ? "flat" : "2.5d";
+  let story;
+  if (file) {
+    story = file.story;
+    console.log(`Script Room: using "${story.title}" (${style}, ${look})`);
+  } else {
+    const pitch = demoPitches(style, [])[0];
+    console.log(`Script Room: writing "${pitch.title}" (${style}, ${look})`);
+    story = demoStory(pitch, style, length);
+  }
+  const checked = ruleCheck(story, style, length);
   if (checked.fatal.length) throw new Error(`QA rejected the demo story: ${checked.fatal.join("; ")}`);
   console.log(`QA Lab: ${checked.issues.length ? checked.issues.join("; ") : "approved"}`);
 
