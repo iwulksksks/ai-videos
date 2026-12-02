@@ -134,8 +134,9 @@ export async function renderVideo(opts: {
       inputProps,
       browserExecutable,
       crf: 22,
-      // Leave half the computer free so the studio page (and everything else) stays responsive.
-      concurrency: Math.max(1, Math.floor(os.cpus().length / 2)),
+      // Leave half the computer free so the studio page (and everything else) stays responsive
+      // (REELHOUSE_RENDER_THREADS overrides it).
+      concurrency: Number(process.env.REELHOUSE_RENDER_THREADS) || Math.max(1, Math.floor(os.cpus().length / 2)),
       imageFormat: "jpeg",
       jpegQuality: 88,
       onProgress: ({ progress }) => {
