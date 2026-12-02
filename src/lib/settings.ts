@@ -17,9 +17,9 @@ export type Settings = {
 
 const DEFAULTS: Settings = {
   autopilot: false,
-  brief: "Clever tricks, inventions and true facts, told as tales where everyone laughs at the hero until the trick pays off.",
+  brief: "Surprising true facts about science, the world and everyday life, told as fun stories.",
   storiesPerDay: 1,
-  style: "twist",
+  style: "whatif",
   look: "2.5d",
   length: "long",
   engine: "auto",
@@ -37,6 +37,8 @@ export function getSettings(): Settings {
     }
   }
   const s = { ...DEFAULTS, ...stored };
+  // Twist Tale was taken out of the style picker (Dec 2026); studios that had it make What If videos.
+  if (s.style === "twist") s.style = "whatif";
   if (config.forcedStyle) s.style = config.forcedStyle;
   if (config.forcedEngine) s.engine = config.forcedEngine;
   s.storiesPerDay = Math.max(1, Math.min(24, Math.round(s.storiesPerDay)));

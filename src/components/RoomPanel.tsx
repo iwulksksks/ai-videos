@@ -140,7 +140,6 @@ function Producer({ state, act, pending }: { state: StudioState; act: Act; pendi
           <label>
             Story style
             <select value={form.style} onChange={(e) => set("style", e.target.value as typeof form.style)}>
-              <option value="twist">Twist Tale (60s, real trick, loops)</option>
               <option value="hook">Hook (60-90s, underdog, Part 2?)</option>
               <option value="cozy">Cozy (30-45s, gentle tale)</option>
               <option value="gossip">Town Gossip (60s, Brickbury comedy, loops)</option>
